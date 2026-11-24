@@ -1,0 +1,14 @@
+node_modules/
+.output/
+.wxt/
+dist/
+*.zip
+
+# Sistema
+.DS_Store
+Thumbs.db
+
+# Entorno local
+.env
+.env.*
+!.env.example

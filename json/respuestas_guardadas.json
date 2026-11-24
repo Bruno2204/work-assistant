@@ -1,0 +1,2547 @@
+{
+  "version": 1,
+  "descripcion": "Respuestas guardadas del agente (migradas de shortcuts.json de Respond.io). No incluye planes, promociones, recargas ni plantillas de registro.",
+  "esquema": {
+    "id": "Identificador único. Coincide con el atajo original.",
+    "trigger": "Atajo original de Respond.io, para poder exportar de vuelta al formato {atajo: texto}.",
+    "categoria": "Tema de la respuesta.",
+    "paso_flujo": "Paso del flujo donde suele usarse (ver pasos_flujo). \"cualquiera\" si no depende del paso.",
+    "cuando_usar": "Situación en la que conviene usarla. Es lo que lee la IA para elegirla.",
+    "tipo": "mensaje (listo para enviar) | fragmento (hay que completarlo o pegar algo después) | nota_interna (no es para el cliente).",
+    "texto": "Texto original, literal.",
+    "texto_plantilla": "Solo si tiene variables: el texto con {variables} en lugar de datos fijos.",
+    "variables": "Variables de texto_plantilla. plan_numero = número del plan (ej. 20); titular, numero, fecha, dia, fecha_baja, fecha_reingreso, agente.",
+    "variante_de": "id de otra respuesta casi igual (candidata a unificar).",
+    "estado": "activo | inactivo.",
+    "revisar": "Aviso para que Bruno lo confirme."
+  },
+  "categorias": [
+    "saludo",
+    "oferta",
+    "confirmacion",
+    "cierre_pregunta",
+    "seguimiento",
+    "nip",
+    "portabilidad",
+    "faq_proceso",
+    "datos_cliente",
+    "requisitos_titular",
+    "sim_fisica_cac",
+    "domicilio",
+    "esim",
+    "linea_nueva",
+    "adicion",
+    "equipo",
+    "facturacion_costos",
+    "objecion",
+    "registro_activacion",
+    "fuera_de_alcance",
+    "cierre_conversacion",
+    "nota_interna"
+  ],
+  "pasos_flujo": [
+    "p_saludo",
+    "p_confirmo_plan",
+    "p_dn",
+    "p_linea_activa",
+    "p_nip",
+    "s_datos_personales",
+    "s_valida_equipo",
+    "c_esim_mx",
+    "c_facturacion",
+    "c_titular_plan",
+    "c_registro",
+    "n_ofrece_cac",
+    "n_cac_acepta",
+    "n_pide_domicilio",
+    "n_ofrece_domicilio",
+    "n_sin_cobertura",
+    "cualquiera"
+  ],
+  "respuestas": [
+    {
+      "id": "s0",
+      "trigger": "s0",
+      "categoria": "saludo",
+      "paso_flujo": "p_saludo",
+      "cuando_usar": "Abrir cuando el cliente escribe sin decir qué necesita",
+      "tipo": "mensaje",
+      "texto": "Disculpe, ¿en que le puedo ayudar?",
+      "estado": "activo"
+    },
+    {
+      "id": "s1",
+      "trigger": "s1",
+      "categoria": "saludo",
+      "paso_flujo": "p_saludo",
+      "cuando_usar": "Saludo inicial presentándote",
+      "tipo": "mensaje",
+      "texto": "Hola, soy Bruno y estaré encantado de poder ayudarte.",
+      "texto_plantilla": "Hola, soy {agente} y estaré encantado de poder ayudarte.",
+      "variables": [
+        "agente"
+      ],
+      "estado": "activo"
+    },
+    {
+      "id": "ss1",
+      "trigger": "ss1",
+      "categoria": "saludo",
+      "paso_flujo": "p_saludo",
+      "cuando_usar": "Saludo inicial presentándote y pidiendo el nombre del cliente",
+      "tipo": "mensaje",
+      "texto": "Hola, soy Bruno y estaré encantado de poder ayudarte. ¿Con quién tengo el gusto de hablar?",
+      "texto_plantilla": "Hola, soy {agente} y estaré encantado de poder ayudarte. ¿Con quién tengo el gusto de hablar?",
+      "variables": [
+        "agente"
+      ],
+      "estado": "activo"
+    },
+    {
+      "id": "s2",
+      "trigger": "s2",
+      "categoria": "saludo",
+      "paso_flujo": "p_saludo",
+      "cuando_usar": "Saber si el cliente ya es de Movistar (define portabilidad/adición vs línea nueva)",
+      "tipo": "mensaje",
+      "texto": "¿Tu compañia actual es Movistar?",
+      "estado": "activo"
+    },
+    {
+      "id": "s3",
+      "trigger": "s3",
+      "categoria": "oferta",
+      "paso_flujo": "p_confirmo_plan",
+      "cuando_usar": "Cliente pide opciones o precio: preguntar presupuesto mensual o GB que consume antes de ofrecer",
+      "tipo": "mensaje",
+      "texto": "Contamos con varias opciones de plan en promoción. Para ofrecerte uno que se ajuste a lo que buscas, ¿me indicas cuál es tu presupuesto mensual o cuántos GB requieres para tu consumo mensual?",
+      "estado": "activo"
+    },
+    {
+      "id": "s4",
+      "trigger": "s4",
+      "categoria": "oferta",
+      "paso_flujo": "p_confirmo_plan",
+      "cuando_usar": "Ofrecer el plan más económico con descuento (el plan se pega a continuación)",
+      "tipo": "mensaje",
+      "texto": "Permíteme ofrecerte este plan, es uno de los más económicos con el que contamos que te brinda el 50% de descuento. ¿Te gustaría darle una oportunidad?",
+      "estado": "activo",
+      "revisar": "Menciona descuento del 50%: verificar vigencia."
+    },
+    {
+      "id": "s6",
+      "trigger": "s6",
+      "categoria": "oferta",
+      "paso_flujo": "p_confirmo_plan",
+      "cuando_usar": "Cliente interesado: preguntar si quiere portar conservando número o línea nueva",
+      "tipo": "mensaje",
+      "texto": "Genial, ¿le gustaría realizar una portabilidad conservando su numero, o adquirir una linea nueva?",
+      "estado": "activo"
+    },
+    {
+      "id": "s9",
+      "trigger": "s9",
+      "categoria": "oferta",
+      "paso_flujo": "p_confirmo_plan",
+      "cuando_usar": "Cliente quiere algo más económico: pedir su presupuesto mensual",
+      "tipo": "mensaje",
+      "texto": "Entiendo, si deseas un plan mas economico, ¿me brindas tu presupuesto mensual para ofrecerte un plan que se ajuste a tus necesidades?",
+      "estado": "activo"
+    },
+    {
+      "id": "a3",
+      "trigger": "a3",
+      "categoria": "oferta",
+      "paso_flujo": "p_confirmo_plan",
+      "cuando_usar": "Introducir el plan que vas a pegar a continuación",
+      "tipo": "fragmento",
+      "texto": "Te ofrezco este plan: ",
+      "estado": "activo"
+    },
+    {
+      "id": "ss0",
+      "trigger": "ss0",
+      "categoria": "oferta",
+      "paso_flujo": "p_confirmo_plan",
+      "cuando_usar": "Introducir el plan que vas a pegar a continuación (versión corta)",
+      "tipo": "fragmento",
+      "texto": "Te ofrezco este plan",
+      "estado": "activo"
+    },
+    {
+      "id": "dd4",
+      "trigger": "dd4",
+      "categoria": "oferta",
+      "paso_flujo": "p_confirmo_plan",
+      "cuando_usar": "El plan pedido no está disponible: introducir un plan alternativo (se pega a continuación)",
+      "tipo": "fragmento",
+      "texto": "Disculpe, actualmente no contamos con el Plan Pro disponible pero puedo ofrecerte este plan, ",
+      "estado": "activo",
+      "revisar": "Texto incompleto: dice \"Plan Pro disponible\" sin número. Se completa pegando el plan alternativo."
+    },
+    {
+      "id": "d8",
+      "trigger": "d8",
+      "categoria": "oferta",
+      "paso_flujo": "p_confirmo_plan",
+      "cuando_usar": "Cliente pide una promoción que no existe",
+      "tipo": "mensaje",
+      "texto": "Disculpe, no contamos con esa promocion",
+      "estado": "activo"
+    },
+    {
+      "id": "a1",
+      "trigger": "a1",
+      "categoria": "confirmacion",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Acuse cuando el cliente duda o rechaza algo",
+      "tipo": "mensaje",
+      "texto": "Comprendo, no hay problema",
+      "estado": "activo"
+    },
+    {
+      "id": "a4",
+      "trigger": "a4",
+      "categoria": "confirmacion",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Confirmar afirmativamente lo que el cliente preguntó",
+      "tipo": "mensaje",
+      "texto": "Si, asi es",
+      "estado": "activo"
+    },
+    {
+      "id": "a5",
+      "trigger": "a5",
+      "categoria": "confirmacion",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Pedir confirmación breve de un dato o decisión",
+      "tipo": "mensaje",
+      "texto": "¿Correcto?",
+      "estado": "activo"
+    },
+    {
+      "id": "a7",
+      "trigger": "a7",
+      "categoria": "confirmacion",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Confirmar que eso sería todo lo que necesita",
+      "tipo": "mensaje",
+      "texto": "Si, eso seria todo",
+      "estado": "activo"
+    },
+    {
+      "id": "a8",
+      "trigger": "a8",
+      "categoria": "confirmacion",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Preguntar si está seguro ante una decisión dudosa",
+      "tipo": "mensaje",
+      "texto": "¿Seguro?",
+      "estado": "activo"
+    },
+    {
+      "id": "aa1",
+      "trigger": "aa1",
+      "categoria": "confirmacion",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Acuse amable ante una duda o rechazo",
+      "tipo": "mensaje",
+      "texto": "Claro, no hay problema",
+      "variante_de": "a1",
+      "estado": "activo"
+    },
+    {
+      "id": "aa5",
+      "trigger": "aa5",
+      "categoria": "confirmacion",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Confirmar que el dato o paso está bien",
+      "tipo": "mensaje",
+      "texto": "Perfecto",
+      "estado": "activo"
+    },
+    {
+      "id": "aa7",
+      "trigger": "aa7",
+      "categoria": "confirmacion",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Tranquilizar al cliente ante una preocupación",
+      "tipo": "mensaje",
+      "texto": "No se preocupe",
+      "estado": "activo"
+    },
+    {
+      "id": "aa8",
+      "trigger": "aa8",
+      "categoria": "confirmacion",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Conector para continuar la explicación",
+      "tipo": "mensaje",
+      "texto": "En ese caso",
+      "estado": "activo"
+    },
+    {
+      "id": "mch",
+      "trigger": "mch",
+      "categoria": "confirmacion",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Presentación cordial cuando el cliente dice su nombre",
+      "tipo": "mensaje",
+      "texto": "Mucho gusto",
+      "estado": "activo"
+    },
+    {
+      "id": "a2",
+      "trigger": "a2",
+      "categoria": "confirmacion",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Avisar que estás validando los datos del cliente",
+      "tipo": "mensaje",
+      "texto": "Aguarde un momento mientras valido sus datos",
+      "estado": "activo"
+    },
+    {
+      "id": "d0",
+      "trigger": "d0",
+      "categoria": "confirmacion",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "No se entendió el mensaje del cliente: pedir que lo aclare",
+      "tipo": "mensaje",
+      "texto": "Disculpe, ¿qué quiso decir?",
+      "estado": "activo"
+    },
+    {
+      "id": "d9",
+      "trigger": "d9",
+      "categoria": "confirmacion",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente se queda callado o duda: preguntar si tiene algún inconveniente",
+      "tipo": "mensaje",
+      "texto": "Disculpe, ¿tiene algun inconveniente?",
+      "estado": "activo"
+    },
+    {
+      "id": "d6",
+      "trigger": "d6",
+      "categoria": "confirmacion",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "El agente no tiene esa información",
+      "tipo": "mensaje",
+      "texto": "Disculpe, no cuento con esa informacion",
+      "estado": "activo"
+    },
+    {
+      "id": "a6",
+      "trigger": "a6",
+      "categoria": "confirmacion",
+      "paso_flujo": "p_confirmo_plan",
+      "cuando_usar": "Confirmar que se continúa con el plan elegido",
+      "tipo": "fragmento",
+      "texto": "Okay, continuamos con el Plan Pro ",
+      "texto_plantilla": "Okay, continuamos con el Plan Pro {plan_numero}",
+      "variables": [
+        "plan_numero"
+      ],
+      "estado": "activo"
+    },
+    {
+      "id": "ss3",
+      "trigger": "ss3",
+      "categoria": "confirmacion",
+      "paso_flujo": "p_confirmo_plan",
+      "cuando_usar": "Confirmar el plan que quiere el cliente",
+      "tipo": "fragmento",
+      "texto": "Desea su linea con el Plan Pro ",
+      "texto_plantilla": "Desea su linea con el Plan Pro {plan_numero}",
+      "variables": [
+        "plan_numero"
+      ],
+      "estado": "activo"
+    },
+    {
+      "id": "ss5",
+      "trigger": "ss5",
+      "categoria": "confirmacion",
+      "paso_flujo": "p_confirmo_plan",
+      "cuando_usar": "Confirmar línea nueva con el plan elegido",
+      "tipo": "fragmento",
+      "texto": "Quieres una linea nueva (con numero nuevo) con el Plan Pro ",
+      "texto_plantilla": "Quieres una linea nueva (con numero nuevo) con el Plan Pro {plan_numero}",
+      "variables": [
+        "plan_numero"
+      ],
+      "estado": "activo"
+    },
+    {
+      "id": "qq0",
+      "trigger": "qq0",
+      "categoria": "confirmacion",
+      "paso_flujo": "p_confirmo_plan",
+      "cuando_usar": "Confirmar que quiere portar con el plan elegido",
+      "tipo": "fragmento",
+      "texto": "Quiere portar la linea con el Plan Pro ",
+      "texto_plantilla": "Quiere portar la linea con el Plan Pro {plan_numero}",
+      "variables": [
+        "plan_numero"
+      ],
+      "estado": "activo"
+    },
+    {
+      "id": "ln2",
+      "trigger": "ln2",
+      "categoria": "confirmacion",
+      "paso_flujo": "c_titular_plan",
+      "cuando_usar": "Confirmar línea nueva con plan a nombre del titular",
+      "tipo": "fragmento",
+      "texto": "Bien, haremos la linea nueva (con numero nuevo) con el Plan Pro  a nombre de ",
+      "texto_plantilla": "Bien, haremos la linea nueva (con numero nuevo) con el Plan Pro {plan_numero} a nombre de {titular}",
+      "variables": [
+        "plan_numero",
+        "titular"
+      ],
+      "estado": "activo"
+    },
+    {
+      "id": "lnr",
+      "trigger": "lnr",
+      "categoria": "confirmacion",
+      "paso_flujo": "c_titular_plan",
+      "cuando_usar": "Confirmar línea nueva a nombre del titular",
+      "tipo": "fragmento",
+      "texto": "Bien, haremos la linea nueva (con numero nuevo) a nombre de ",
+      "texto_plantilla": "Bien, haremos la linea nueva (con numero nuevo) a nombre de {titular}",
+      "variables": [
+        "titular"
+      ],
+      "estado": "activo"
+    },
+    {
+      "id": "pr3",
+      "trigger": "pr3",
+      "categoria": "confirmacion",
+      "paso_flujo": "c_titular_plan",
+      "cuando_usar": "Confirmar cambio de compañía a nombre del titular",
+      "tipo": "fragmento",
+      "texto": "Bien, haremos el cambio de compañia a nombre de ",
+      "texto_plantilla": "Bien, haremos el cambio de compañia a nombre de {titular}",
+      "variables": [
+        "titular"
+      ],
+      "estado": "activo"
+    },
+    {
+      "id": "ps5",
+      "trigger": "ps5",
+      "categoria": "confirmacion",
+      "paso_flujo": "c_titular_plan",
+      "cuando_usar": "Confirmar cambio de compañía con plan a nombre del titular",
+      "tipo": "fragmento",
+      "texto": "Bien, haremos el cambio de compañia con el Plan Pro  a nombre de ",
+      "texto_plantilla": "Bien, haremos el cambio de compañia con el Plan Pro {plan_numero} a nombre de {titular}",
+      "variables": [
+        "plan_numero",
+        "titular"
+      ],
+      "estado": "activo"
+    },
+    {
+      "id": "q0",
+      "trigger": "q0",
+      "categoria": "cierre_pregunta",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cerrar una explicación preguntando si le parece bien",
+      "tipo": "mensaje",
+      "texto": "¿Le parece bien?",
+      "estado": "activo"
+    },
+    {
+      "id": "q1",
+      "trigger": "q1",
+      "categoria": "cierre_pregunta",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cerrar una oferta preguntando si quiere aprovecharla",
+      "tipo": "mensaje",
+      "texto": "¿Te gustaría aprovechar esta oferta? ",
+      "estado": "activo"
+    },
+    {
+      "id": "q2",
+      "trigger": "q2",
+      "categoria": "cierre_pregunta",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Preguntar si quiere línea nueva con este plan",
+      "tipo": "mensaje",
+      "texto": "¿Le gustaria adquirir su linea nueva con este plan?",
+      "estado": "activo"
+    },
+    {
+      "id": "q3",
+      "trigger": "q3",
+      "categoria": "cierre_pregunta",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Preguntar si el plan se ajusta a sus necesidades",
+      "tipo": "mensaje",
+      "texto": "¿Este plan se ajusta a sus necesidades?",
+      "estado": "activo"
+    },
+    {
+      "id": "q4",
+      "trigger": "q4",
+      "categoria": "cierre_pregunta",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Preguntar si quiere cambio de compañía con este plan",
+      "tipo": "mensaje",
+      "texto": "¿Le gustaria realizar su cambio de compañia con este plan?",
+      "estado": "activo"
+    },
+    {
+      "id": "q5",
+      "trigger": "q5",
+      "categoria": "cierre_pregunta",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Pedir opinión del plan ofrecido",
+      "tipo": "mensaje",
+      "texto": "¿Qué le parece este plan?",
+      "estado": "activo"
+    },
+    {
+      "id": "q6",
+      "trigger": "q6",
+      "categoria": "cierre_pregunta",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Preguntar si tiene otra duda",
+      "tipo": "mensaje",
+      "texto": "¿Tienes alguna otra duda?",
+      "estado": "activo"
+    },
+    {
+      "id": "q7",
+      "trigger": "q7",
+      "categoria": "cierre_pregunta",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente dejó la conversación: invitarlo a retomar",
+      "tipo": "mensaje",
+      "texto": "¿Te gustaria retomarlo?",
+      "estado": "activo"
+    },
+    {
+      "id": "q9",
+      "trigger": "q9",
+      "categoria": "cierre_pregunta",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente debe elegir entre dos opciones",
+      "tipo": "mensaje",
+      "texto": "¿Que prefiere?",
+      "estado": "activo"
+    },
+    {
+      "id": "qq3",
+      "trigger": "qq3",
+      "categoria": "cierre_pregunta",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Preguntar si continúa de la misma manera",
+      "tipo": "mensaje",
+      "texto": "¿Le gustaria continuar de igual manera?",
+      "estado": "activo"
+    },
+    {
+      "id": "qq4",
+      "trigger": "qq4",
+      "categoria": "cierre_pregunta",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Preguntar si quiere el cambio con esta promoción",
+      "tipo": "mensaje",
+      "texto": "¿Le gustaria realizar su cambio de compañia con esta promocion?",
+      "estado": "activo"
+    },
+    {
+      "id": "qq6",
+      "trigger": "qq6",
+      "categoria": "cierre_pregunta",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente tiene una duda: invitarlo a preguntar",
+      "tipo": "mensaje",
+      "texto": "Claro, ¿cual es su duda?",
+      "estado": "activo"
+    },
+    {
+      "id": "qq7",
+      "trigger": "qq7",
+      "categoria": "cierre_pregunta",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Preguntar si continúan con este plan",
+      "tipo": "mensaje",
+      "texto": "¿Continuamos con este plan?",
+      "estado": "activo"
+    },
+    {
+      "id": "qq8",
+      "trigger": "qq8",
+      "categoria": "cierre_pregunta",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Preguntar si quiere línea nueva eSIM con esta promoción",
+      "tipo": "mensaje",
+      "texto": "¿Quieres una linea nueva con eSIM con esta promocion?",
+      "estado": "activo"
+    },
+    {
+      "id": "qq9",
+      "trigger": "qq9",
+      "categoria": "cierre_pregunta",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Preguntar si quiere continuar la gestión por este canal",
+      "tipo": "mensaje",
+      "texto": "¿Le gustaria continuar su gestion por este canal?",
+      "estado": "activo"
+    },
+    {
+      "id": "s5",
+      "trigger": "s5",
+      "categoria": "cierre_pregunta",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Tras resolver dudas: preguntar si quiere iniciar el proceso",
+      "tipo": "mensaje",
+      "texto": "¿Tiene alguna otra duda o le gustaria iniciar con el proceso?",
+      "estado": "activo"
+    },
+    {
+      "id": "ss2",
+      "trigger": "ss2",
+      "categoria": "cierre_pregunta",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Preguntar si inicia el cambio con este plan o tiene dudas",
+      "tipo": "mensaje",
+      "texto": "¿Le gustaria iniciar su cambio con este plan o tiene alguna duda?",
+      "estado": "activo"
+    },
+    {
+      "id": "fg1",
+      "trigger": "fg1",
+      "categoria": "seguimiento",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente dejó de responder: recordatorio general",
+      "tipo": "mensaje",
+      "texto": "¿Sigues en línea? ¡Estoy aquí para facilitar el proceso y que pases a formar parte de nuestra comunidad Movistar!",
+      "estado": "activo"
+    },
+    {
+      "id": "fg2",
+      "trigger": "fg2",
+      "categoria": "seguimiento",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente dejó de responder: resaltar que el proceso es rápido y la SIM gratis",
+      "tipo": "mensaje",
+      "texto": "¿Continuas en linea? El proceso es Super Rápido y sencillo, finalizamos en minutos. Además, si realizas el proceso por este canal, no pagarás nada por la SIM",
+      "estado": "activo"
+    },
+    {
+      "id": "fg3",
+      "trigger": "fg3",
+      "categoria": "seguimiento",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente dejó de responder: recordatorio breve",
+      "tipo": "mensaje",
+      "texto": "¿Continúas en línea? ¡Estás a un paso de formar parte de nuestra comunidad!💥",
+      "estado": "activo"
+    },
+    {
+      "id": "v1",
+      "trigger": "v1",
+      "categoria": "seguimiento",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Retomar a un cliente que dejó un cambio de compañía a medias",
+      "tipo": "fragmento",
+      "texto": "Veo que estabas en un proceso de cambio de compañia con el numero",
+      "texto_plantilla": "Veo que estabas en un proceso de cambio de compañia con el numero {numero}",
+      "variables": [
+        "numero"
+      ],
+      "estado": "activo"
+    },
+    {
+      "id": "v2",
+      "trigger": "v2",
+      "categoria": "seguimiento",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Retomar a un cliente interesado en un plan",
+      "tipo": "fragmento",
+      "texto": "Veo que te interesa el Plan Pro ",
+      "texto_plantilla": "Veo que te interesa el Plan Pro {plan_numero}",
+      "variables": [
+        "plan_numero"
+      ],
+      "estado": "activo"
+    },
+    {
+      "id": "v3",
+      "trigger": "v3",
+      "categoria": "seguimiento",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Retomar a un cliente que quería línea nueva eSIM con un plan",
+      "tipo": "fragmento",
+      "texto": "Veo que te interesa una linea nueva con eSIM con el Plan Pro , ¿es correcto?",
+      "texto_plantilla": "Veo que te interesa una linea nueva con eSIM con el Plan Pro {plan_numero}, ¿es correcto?",
+      "variables": [
+        "plan_numero"
+      ],
+      "estado": "activo"
+    },
+    {
+      "id": "v4",
+      "trigger": "v4",
+      "categoria": "seguimiento",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Retomar a un cliente que quería cambiar su línea con eSIM",
+      "tipo": "fragmento",
+      "texto": "Veo que te interesa cambiar tu linea con eSIM con el Plan Pro , ¿es correcto?",
+      "texto_plantilla": "Veo que te interesa cambiar tu linea con eSIM con el Plan Pro {plan_numero}, ¿es correcto?",
+      "variables": [
+        "plan_numero"
+      ],
+      "estado": "activo"
+    },
+    {
+      "id": "fdp",
+      "trigger": "fdp",
+      "categoria": "seguimiento",
+      "paso_flujo": "s_datos_personales",
+      "cuando_usar": "Esperando los datos personales del cliente",
+      "tipo": "mensaje",
+      "texto": "¿Sigues en línea? Estoy a la espera de sus datos para continuar con el proceso",
+      "estado": "activo"
+    },
+    {
+      "id": "n1",
+      "trigger": "n1",
+      "categoria": "seguimiento",
+      "paso_flujo": "p_nip",
+      "cuando_usar": "Esperando el NIP: preguntar si logró solicitarlo",
+      "tipo": "mensaje",
+      "texto": "Disculpe, ¿podría confirmarme si logró solicitar el código de autenticación? Estoy aquí para ayudarle en caso de que haya algún inconveniente",
+      "estado": "activo"
+    },
+    {
+      "id": "n4",
+      "trigger": "n4",
+      "categoria": "seguimiento",
+      "paso_flujo": "p_nip",
+      "cuando_usar": "Esperando el código de autenticación (NIP)",
+      "tipo": "mensaje",
+      "texto": "Estoy a la espera de su codigo de autenticacion para continuar con el cambio",
+      "estado": "activo"
+    },
+    {
+      "id": "fcp",
+      "trigger": "fcp",
+      "categoria": "seguimiento",
+      "paso_flujo": "n_ofrece_cac",
+      "cuando_usar": "Esperando el código postal del cliente",
+      "tipo": "mensaje",
+      "texto": "¿Sigues en línea? Estoy a la espera de que me compartas tu codigo postal para continuar con el proceso",
+      "estado": "activo"
+    },
+    {
+      "id": "fcc",
+      "trigger": "fcc",
+      "categoria": "seguimiento",
+      "paso_flujo": "n_cac_acepta",
+      "cuando_usar": "Esperando que elija un centro de atención",
+      "tipo": "mensaje",
+      "texto": "¿Sigues en línea? Estoy a la espera de que me confirmes en cual centro de atencion deseas retirar tu SIM para continuar con el proceso",
+      "estado": "activo"
+    },
+    {
+      "id": "cc3",
+      "trigger": "cc3",
+      "categoria": "seguimiento",
+      "paso_flujo": "n_cac_acepta",
+      "cuando_usar": "Esperando que confirme en cuál centro retira su SIM",
+      "tipo": "mensaje",
+      "texto": "¿Sigues en línea? Estoy a la espera de que me confirmes en cual centro de atencion deseas retirar tu SIM para finalizar con el proceso",
+      "estado": "activo"
+    },
+    {
+      "id": "ccc1",
+      "trigger": "ccc1",
+      "categoria": "seguimiento",
+      "paso_flujo": "n_cac_acepta",
+      "cuando_usar": "Preguntar si ya decidió en cuál centro recoge su SIM",
+      "tipo": "mensaje",
+      "texto": "Okay, ¿pudo decidir en cual centro de atencion quieres recoger tu SIM?",
+      "estado": "activo"
+    },
+    {
+      "id": "ffcc",
+      "trigger": "ffcc",
+      "categoria": "seguimiento",
+      "paso_flujo": "n_cac_acepta",
+      "cuando_usar": "Esperando confirmación de que puede recoger su SIM en el centro indicado",
+      "tipo": "mensaje",
+      "texto": "¿Sigues en línea? Estoy a la espera de que me confirmes si puedes recoger tu SIM en el centro de atencion indicado para continuar con el proceso",
+      "estado": "activo"
+    },
+    {
+      "id": "dp2",
+      "trigger": "dp2",
+      "categoria": "seguimiento",
+      "paso_flujo": "s_valida_equipo",
+      "cuando_usar": "Esperando la captura de pantalla pedida",
+      "tipo": "mensaje",
+      "texto": "¿Sigues en línea? Estoy a la espera de la captura solicitada para continuar con el proceso",
+      "estado": "activo"
+    },
+    {
+      "id": "dp3",
+      "trigger": "dp3",
+      "categoria": "seguimiento",
+      "paso_flujo": "s_valida_equipo",
+      "cuando_usar": "Esperando marca y modelo del equipo",
+      "tipo": "mensaje",
+      "texto": "¿Sigues en línea? Estoy a la espera de la marca y modelo de su equipo para continuar con el proceso",
+      "estado": "activo"
+    },
+    {
+      "id": "pr2",
+      "trigger": "pr2",
+      "categoria": "nip",
+      "paso_flujo": "p_nip",
+      "cuando_usar": "Explicar cómo solicitar el NIP (SMS al 051) y pedir el código con su vigencia",
+      "tipo": "mensaje",
+      "texto": "Para continuar con tu cambio llama o envía un SMS con la palabra *NIP* al 051 desde la línea que deseas pasar a Movistar. Una vez que recibas el código, por favor, compártelo conmigo junto con la fecha de vigencia.",
+      "estado": "activo"
+    },
+    {
+      "id": "ps2",
+      "trigger": "ps2",
+      "categoria": "nip",
+      "paso_flujo": "p_nip",
+      "cuando_usar": "Explicar cómo solicitar el NIP (SMS al 051) tras tener el número a portar",
+      "tipo": "mensaje",
+      "texto": "Bien, ahora llama o envía un SMS con la palabra *NIP* al 051 desde la línea que deseas pasar a Movistar. Una vez que recibas el código, por favor, compártelo conmigo junto con la fecha de vigencia.",
+      "estado": "activo"
+    },
+    {
+      "id": "sss1",
+      "trigger": "sss1",
+      "categoria": "nip",
+      "paso_flujo": "p_nip",
+      "cuando_usar": "Saludo + cliente de portabilidad: indicar de inmediato cómo pedir el NIP",
+      "tipo": "mensaje",
+      "texto": "Hola, soy Bruno y estaré encantado de poder ayudarte. Para continuar con tu cambio llama o envía un SMS con la palabra *NIP* al 051 desde la línea que deseas pasar a Movistar. Una vez que recibas el código, por favor, compártelo conmigo junto con la fecha de vigencia.",
+      "texto_plantilla": "Hola, soy {agente} y estaré encantado de poder ayudarte. Para continuar con tu cambio llama o envía un SMS con la palabra *NIP* al 051 desde la línea que deseas pasar a Movistar. Una vez que recibas el código, por favor, compártelo conmigo junto con la fecha de vigencia.",
+      "variables": [
+        "agente"
+      ],
+      "estado": "activo"
+    },
+    {
+      "id": "n5",
+      "trigger": "n5",
+      "categoria": "nip",
+      "paso_flujo": "p_nip",
+      "cuando_usar": "Insistir: sin el código no se puede conservar el número",
+      "tipo": "mensaje",
+      "texto": "Disculpe, necesitamos el codigo de autenticacion para poder realizar el cambio conservando su numero",
+      "estado": "activo"
+    },
+    {
+      "id": "n9",
+      "trigger": "n9",
+      "categoria": "nip",
+      "paso_flujo": "p_nip",
+      "cuando_usar": "NIP vencido: pedir que lo solicite de nuevo",
+      "tipo": "mensaje",
+      "texto": "Disculpe, su NIP esta vencido, ¿puede solicitarlo nuevamente?",
+      "estado": "activo"
+    },
+    {
+      "id": "nn0",
+      "trigger": "nn0",
+      "categoria": "nip",
+      "paso_flujo": "p_nip",
+      "cuando_usar": "Pedir captura del mensaje donde recibió el NIP",
+      "tipo": "mensaje",
+      "texto": "Disculpe, ¿me puede brindar una captura del mensaje donde recibio el codigo NIP?",
+      "estado": "activo"
+    },
+    {
+      "id": "nn1",
+      "trigger": "nn1",
+      "categoria": "nip",
+      "paso_flujo": "p_nip",
+      "cuando_usar": "Pedir la fecha de vigencia del NIP",
+      "tipo": "mensaje",
+      "texto": "¿Me brinda la fecha de vigencia?",
+      "estado": "activo"
+    },
+    {
+      "id": "nn3",
+      "trigger": "nn3",
+      "categoria": "nip",
+      "paso_flujo": "p_nip",
+      "cuando_usar": "NIP vencido (versión larga con instrucciones)",
+      "tipo": "mensaje",
+      "texto": "El NIP que me compartiste ya está vencido. Por favor, solicítalo nuevamente enviando un SMS con la palabra NIP al 051 desde la línea que deseas portar y compárteme el nuevo código junto con su fecha de vigencia.",
+      "variante_de": "n9",
+      "estado": "activo"
+    },
+    {
+      "id": "n3",
+      "trigger": "n3",
+      "categoria": "nip",
+      "paso_flujo": "p_nip",
+      "cuando_usar": "El NIP no llega: reiniciar equipo y llamar al 051",
+      "tipo": "mensaje",
+      "texto": "Puede probar reiniciando su equipo y llamando al 051, puede ser un error de red",
+      "estado": "activo"
+    },
+    {
+      "id": "n6",
+      "trigger": "n6",
+      "categoria": "nip",
+      "paso_flujo": "p_nip",
+      "cuando_usar": "No puede obtener el NIP: debe contactar a su compañía actual",
+      "tipo": "mensaje",
+      "texto": "Comprendo, en ese caso debe comunicarse con su compañia actual para recuperar su numero y luego comunicarse por este canal para realizar el cambio",
+      "estado": "activo"
+    },
+    {
+      "id": "n7",
+      "trigger": "n7",
+      "categoria": "nip",
+      "paso_flujo": "p_nip",
+      "cuando_usar": "No puede portar: ofrecer línea nueva con número nuevo",
+      "tipo": "mensaje",
+      "texto": "Si desea, le puedo ofrecer una linea nueva con un numero nuevo ¿Le parece bien?",
+      "estado": "activo"
+    },
+    {
+      "id": "ps1",
+      "trigger": "ps1",
+      "categoria": "portabilidad",
+      "paso_flujo": "p_dn",
+      "cuando_usar": "Pedir el número que quiere pasar a Movistar",
+      "tipo": "mensaje",
+      "texto": "Okay, para empezar su cambio, ¿me compartes el número que deseas pasar a Movistar?",
+      "estado": "activo"
+    },
+    {
+      "id": "p0",
+      "trigger": "p0",
+      "categoria": "portabilidad",
+      "paso_flujo": "p_dn",
+      "cuando_usar": "Cliente pregunta si conserva su número",
+      "tipo": "mensaje",
+      "texto": "Claro, el cambio lo realizamos conservando su numero",
+      "estado": "activo"
+    },
+    {
+      "id": "n2",
+      "trigger": "n2",
+      "categoria": "portabilidad",
+      "paso_flujo": "p_linea_activa",
+      "cuando_usar": "Verificar que la línea a portar esté activa",
+      "tipo": "mensaje",
+      "texto": "¿La línea que quieres portar está activa en este momento? (es decir, ¿recibe llamadas y SMS normalmente?)",
+      "estado": "activo"
+    },
+    {
+      "id": "nn2",
+      "trigger": "nn2",
+      "categoria": "portabilidad",
+      "paso_flujo": "p_linea_activa",
+      "cuando_usar": "Verificar que la línea envíe y reciba llamadas y SMS",
+      "tipo": "mensaje",
+      "texto": "¿Tu linea puede enviar y recibir llamadas y mensajes?",
+      "estado": "activo"
+    },
+    {
+      "id": "nnn2",
+      "trigger": "nnn2",
+      "categoria": "portabilidad",
+      "paso_flujo": "p_linea_activa",
+      "cuando_usar": "Verificar llamadas y SMS (versión usted)",
+      "tipo": "mensaje",
+      "texto": "¿Puede enviar y recibir llamadas y mensajes SMS desde ese numero?",
+      "variante_de": "nn2",
+      "estado": "activo"
+    },
+    {
+      "id": "nn5",
+      "trigger": "nn5",
+      "categoria": "portabilidad",
+      "paso_flujo": "p_linea_activa",
+      "cuando_usar": "Cliente sin línea activa: es requisito para conservar el número",
+      "tipo": "mensaje",
+      "texto": "Disculpe, necesitamos que cuente con linea activa para poder realizar el cambio conservando su numero",
+      "estado": "activo"
+    },
+    {
+      "id": "p4",
+      "trigger": "p4",
+      "categoria": "portabilidad",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pregunta qué pasa con su línea actual",
+      "tipo": "mensaje",
+      "texto": "No hay problema, al realizar el cambio de compañia daremos de baja su linea en su compañia actual",
+      "estado": "activo"
+    },
+    {
+      "id": "p5",
+      "trigger": "p5",
+      "categoria": "portabilidad",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pregunta cuánto tiempo queda sin línea (SIM física)",
+      "tipo": "mensaje",
+      "texto": "Solo se quedará sin linea el dia asignado a recoger su SIM, dejando de tener línea ese único día hasta insertar el SIM Movistar",
+      "estado": "activo"
+    },
+    {
+      "id": "ppp1",
+      "trigger": "ppp1",
+      "categoria": "portabilidad",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pregunta si el cambio es inmediato (eSIM)",
+      "tipo": "mensaje",
+      "texto": "El cambio, no es inmediato, se realizaria mañana, ese dia te quedarias sin señal y al quedarte sin señal puedes activar tu eSIM Movistar",
+      "estado": "activo"
+    },
+    {
+      "id": "ppp2",
+      "trigger": "ppp2",
+      "categoria": "portabilidad",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pide activar su línea el mismo día",
+      "tipo": "mensaje",
+      "texto": "Disculpa, pero por el proceso interno no es posible realizar la activación de la linea el mismo día. La activación se puede gestionar para el siguiente día hábil.",
+      "estado": "activo"
+    },
+    {
+      "id": "d3",
+      "trigger": "d3",
+      "categoria": "portabilidad",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pide retirar su SIM hoy",
+      "tipo": "mensaje",
+      "texto": "No disculpe, no podemos asignarle el retiro de su SIM para hoy. La fecha mas cercana que podemos asignarle es a partir de mañana",
+      "estado": "activo"
+    },
+    {
+      "id": "fq3",
+      "trigger": "fq3",
+      "categoria": "portabilidad",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pide la fecha más cercana para retirar su SIM",
+      "tipo": "mensaje",
+      "texto": "Disculpe, la fecha mas cercana que podemos asignarle para el retiro del su SIM es a partir de mañana",
+      "estado": "activo"
+    },
+    {
+      "id": "fq4",
+      "trigger": "fq4",
+      "categoria": "portabilidad",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pregunta cuándo se queda sin señal",
+      "tipo": "mensaje",
+      "texto": "Se quedará sin señal solamente en la madrugada del día asignado para recoger su SIM",
+      "estado": "activo"
+    },
+    {
+      "id": "fq1",
+      "trigger": "fq1",
+      "categoria": "faq_proceso",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pregunta qué necesita para hacer el trámite",
+      "tipo": "mensaje",
+      "texto": "Para realizar el proceso solo necesitas ser mayor de edad, tener INE o pasaporte vigente, y si deseas conservar tu numero debes contar con línea activa",
+      "estado": "activo"
+    },
+    {
+      "id": "fq2",
+      "trigger": "fq2",
+      "categoria": "faq_proceso",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Explicación corta del proceso de cambio de compañía",
+      "tipo": "mensaje",
+      "texto": "El proceso de cambio a Movistar es rápido y sencillo: Debe brindar sus datos personales y de su linea si desea conservarla, y seleccionar la sucursal de su preferencia para retirar su SIM, sin pago inicial",
+      "estado": "activo"
+    },
+    {
+      "id": "fq7",
+      "trigger": "fq7",
+      "categoria": "faq_proceso",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Resumen de requisitos de portabilidad",
+      "tipo": "mensaje",
+      "texto": "Para portabilidad necesitas:\n- Tener la línea activa en tu compañía actual.\n- Contar con INE o pasaporte mexicano vigente.\n- Compartir el número que quieres portar.\n- Después, el NIP que se solicita al 051.\n- Más adelante, tus datos personales, correo y un número de contacto alterno.\n\nNo tienes que cancelar tu línea actual; el cambio se hace automático y conservas tu número.",
+      "estado": "activo"
+    },
+    {
+      "id": "fq8",
+      "trigger": "fq8",
+      "categoria": "faq_proceso",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Explicación del proceso de cambio de compañía en 6 pasos con SIM física",
+      "tipo": "mensaje",
+      "texto": "Para hacer el trámite de cambio de compañía a Movistar, el proceso es el siguiente:\n\n1. Proporcionas tus datos personales para iniciar el cambio.\n2. Se cargan tus datos al sistema para realizar el cambio.\n3. Se asigna un Centro Movistar y una fecha para que puedas recoger tu nueva SIM.\n4. Recibes un número de orden como resultado de tu solicitud.\n5. Con tu orden y tu INE o pasaporte mexicano vigente, recoges tu SIM en el lugar y fecha asignados.\n6. Ya puedes usar tu línea Movistar con tu número actual.\n\n\nEs importante que el cambio toma un proceso de validación de 24 horas, por lo que no se puede retirar la SIM el mismo día. Además, al cambio se da de baja la línea con la compañía anterior a partir de la medianoche del día asignado para recoger la SIM.\n\nPara recoger la SIM debes presentar INE o pasaporte mexicano original y vigente. \n\nSi deseas, puedo ayudarte a iniciar el trámite ahora mismo. ¿Quieres proceder?\n",
+      "variante_de": "ppp6",
+      "estado": "activo"
+    },
+    {
+      "id": "fq9",
+      "trigger": "fq9",
+      "categoria": "faq_proceso",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pregunta si puede portar y qué necesita",
+      "tipo": "mensaje",
+      "texto": "Puedes realizar tu portabilidad siempre que tu línea esté activa y cuentes con tu INE o pasaporte mexicano vigente para activar la linea, la cual conservará tu mismo número. El proceso de cambio no requiere pago inmediato ni debe cancelar con tu compañía actual; se hace el cambio automáticamente.\n",
+      "estado": "activo"
+    },
+    {
+      "id": "ppp6",
+      "trigger": "ppp6",
+      "categoria": "faq_proceso",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Explicación completa de portabilidad paso a paso (incluye eSIM)",
+      "tipo": "mensaje",
+      "texto": "Para hacer la portabilidad a Movistar, el procedimiento es el siguiente:\n\n1. Debes tener tu línea activa y contar con una identificación oficial vigente, como INE o pasaporte mexicano.\n2. Solicitar tus datos personales para cargarlos al sistema y realizar el cambio de compañía.\n3. Se te asignará un Centro Movistar y una fecha para recoger tu nueva tarjeta SIM.\n4. Recibirás un número de orden como resultado de tu solicitud.\n5. Con tu orden y tu identificación, debes acudir al centro asignado para recoger tu SIM nueva, que conservará tu mismo número.\n6. La SIM es gratuita y no debes hacer ningún pago ni al momento de la solicitud ni en el retiro.\n7. A partir de la medianoche del día asignado para el retiro, tu línea anterior se desactiva y podrás usar tu línea con Movistar al insertar la nueva SIM.\n8. El primer recibo lo recibirás aproximadamente 15 días después de haber recogido tu SIM, y ahí se indicará la fecha de pago.\n\nAdemás, el proceso se realiza en línea, y las promociones son exclusivas para este canal. También puedes optar por activar una eSIM, en cuyo caso recibirás un código QR por correo para su activación una vez que pierdas señal de tu SIM actual.",
+      "estado": "activo"
+    },
+    {
+      "id": "ppp0",
+      "trigger": "ppp0",
+      "categoria": "faq_proceso",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pregunta cuánto tarda el cambio según el tipo de SIM",
+      "tipo": "mensaje",
+      "texto": "El tiempo depende del tipo de SIM que elijas:\n\nSIM física: Te quedarás sin línea a partir de las 00:00 horas del día asignado para recoger tu SIM. Una vez que la recojas en el Centro de Atención, ya tendrás tu línea Movistar activa con los beneficios de tu plan.\n\neSIM: El proceso tarda aproximadamente de 24 a 48 horas. Durante ese plazo te quedarás sin línea y, en cuanto pierdas el servicio de tu compañía actual, podrás activar inmediatamente tu eSIM escaneando el código QR que recibirás en tu correo electrónico. Así tendrás tu línea Movistar activa con tu plan.",
+      "estado": "activo"
+    },
+    {
+      "id": "fq6",
+      "trigger": "fq6",
+      "categoria": "faq_proceso",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pregunta por qué se piden sus datos",
+      "tipo": "mensaje",
+      "texto": "Para validar identidad y evitar errores en el trámite.\n\nCon esos datos se registra tu cambio de compañía de forma correcta y segura, y se asegura que el documento quede a tu nombre.",
+      "estado": "activo"
+    },
+    {
+      "id": "pp8",
+      "trigger": "pp8",
+      "categoria": "faq_proceso",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pregunta si los beneficios cambian entre línea nueva y portabilidad",
+      "tipo": "mensaje",
+      "texto": "Los beneficios son los mismos tanto para linea nueva como para portabilidad",
+      "estado": "activo"
+    },
+    {
+      "id": "aa2",
+      "trigger": "aa2",
+      "categoria": "datos_cliente",
+      "paso_flujo": "s_datos_personales",
+      "cuando_usar": "Introducir la lista de datos que vas a pedir",
+      "tipo": "fragmento",
+      "texto": "Okay, para continuar:\n\n",
+      "estado": "activo"
+    },
+    {
+      "id": "dp0",
+      "trigger": "dp0",
+      "categoria": "datos_cliente",
+      "paso_flujo": "s_datos_personales",
+      "cuando_usar": "No se pueden validar los datos: pedir nombre completo, fecha y estado de nacimiento",
+      "tipo": "mensaje",
+      "texto": "En ese caso me puede brindar su: Nombre Completo, Fecha de nacimiento y Estado de Nacimiento",
+      "estado": "activo"
+    },
+    {
+      "id": "dp4",
+      "trigger": "dp4",
+      "categoria": "datos_cliente",
+      "paso_flujo": "s_datos_personales",
+      "cuando_usar": "Problema para validar datos: pedir el CURP",
+      "tipo": "mensaje",
+      "texto": "Disculpe, estoy teniendo problema para validar sus datos, ¿me puede brindar su CURP?",
+      "estado": "activo"
+    },
+    {
+      "id": "d2",
+      "trigger": "d2",
+      "categoria": "datos_cliente",
+      "paso_flujo": "s_datos_personales",
+      "cuando_usar": "El CURP da error en el sistema: pedir que lo revise",
+      "tipo": "mensaje",
+      "texto": "Disculpe, al ingresar su CURP, el sistema me arroja un error. ¿Podria asegurarse de que este escrito correctamente?",
+      "estado": "activo"
+    },
+    {
+      "id": "d4",
+      "trigger": "d4",
+      "categoria": "datos_cliente",
+      "paso_flujo": "s_datos_personales",
+      "cuando_usar": "Pedir un número de contacto distinto al que se porta",
+      "tipo": "mensaje",
+      "texto": "Disculpe, ¿podria brindar un numero de contacto distinto al numero que deseas cambiar a Movistar?",
+      "estado": "activo"
+    },
+    {
+      "id": "d7",
+      "trigger": "d7",
+      "categoria": "datos_cliente",
+      "paso_flujo": "s_datos_personales",
+      "cuando_usar": "Cliente no tiene otro número: pedir el de un amigo o familiar y explicar para qué",
+      "tipo": "mensaje",
+      "texto": "Disculpe, ¿podría brindar un numero de contacto de algun amigo o familiar? No es por motivos comerciales ni publicitarios, es para brindarle asistencia con el registro de su linea en caso de que haya algun inconveniente",
+      "estado": "activo"
+    },
+    {
+      "id": "dd8",
+      "trigger": "dd8",
+      "categoria": "datos_cliente",
+      "paso_flujo": "s_datos_personales",
+      "cuando_usar": "Pedir un número de contacto mexicano",
+      "tipo": "mensaje",
+      "texto": "Disculpe, ¿podria brindar un numero de contacto mexicano?",
+      "estado": "activo"
+    },
+    {
+      "id": "dd7",
+      "trigger": "dd7",
+      "categoria": "datos_cliente",
+      "paso_flujo": "s_datos_personales",
+      "cuando_usar": "El código postal no tiene 5 dígitos",
+      "tipo": "mensaje",
+      "texto": "Disculpe, el codigo postal debe tener 5 digitos\n¿Podria asegurarse de que este escrito correctamente?",
+      "estado": "activo"
+    },
+    {
+      "id": "aa4",
+      "trigger": "aa4",
+      "categoria": "datos_cliente",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Pedir captura de pantalla de lo que el cliente indique",
+      "tipo": "mensaje",
+      "texto": "¿Me puede brindar una captura de pantalla?",
+      "estado": "activo"
+    },
+    {
+      "id": "dp5",
+      "trigger": "dp5",
+      "categoria": "requisitos_titular",
+      "paso_flujo": "s_datos_personales",
+      "cuando_usar": "Preguntar si cuenta con INE o pasaporte original y vigente",
+      "tipo": "mensaje",
+      "texto": "¿Cuenta con INE o pasaporte original y vigente?",
+      "estado": "activo"
+    },
+    {
+      "id": "ex2",
+      "trigger": "ex2",
+      "categoria": "requisitos_titular",
+      "paso_flujo": "s_datos_personales",
+      "cuando_usar": "Cliente extranjero: preguntar por Tarjeta de Residencia Permanente",
+      "tipo": "mensaje",
+      "texto": "¿Cuenta con Tarjeta de Residencia Permanente?",
+      "estado": "activo"
+    },
+    {
+      "id": "ex3",
+      "trigger": "ex3",
+      "categoria": "requisitos_titular",
+      "paso_flujo": "s_datos_personales",
+      "cuando_usar": "Cliente extranjero: preguntar por pasaporte original y vigente",
+      "tipo": "mensaje",
+      "texto": "¿Cuenta con Pasaporte original y vigente?",
+      "estado": "activo",
+      "revisar": "Aclarar si el pasaporte extranjero sirve como documento (ex4 solo menciona Tarjeta de Residencia)."
+    },
+    {
+      "id": "ex4",
+      "trigger": "ex4",
+      "categoria": "requisitos_titular",
+      "paso_flujo": "s_datos_personales",
+      "cuando_usar": "Cliente extranjero sin documentos válidos",
+      "tipo": "mensaje",
+      "texto": "Disculpe, necesitamos que cuenta con Tarjeta de Residencia Temporal o Permanente para realizar el proceso",
+      "estado": "activo"
+    },
+    {
+      "id": "mnr",
+      "trigger": "mnr",
+      "categoria": "requisitos_titular",
+      "paso_flujo": "s_datos_personales",
+      "cuando_usar": "Cliente menor de edad: ofrecer hacerlo a nombre de un adulto o tutor",
+      "tipo": "mensaje",
+      "texto": "Disculpe, lamentablemente no podemos continuar con el proceso si eres menor de edad. Pero si quieres, podemos realizar el cambio a nombre de un adulto o tutor, siempre y cuando esté presente y de acuerdo con que se utilicen sus datos.\n\n Y será esa persona quien deba recoger la SIM Movistar, presentando INE vigente.\n\n ¿Quieres continuar de esa manera?",
+      "estado": "activo"
+    },
+    {
+      "id": "mn1",
+      "trigger": "mn1",
+      "categoria": "requisitos_titular",
+      "paso_flujo": "s_datos_personales",
+      "cuando_usar": "Pedir el CURP del tutor",
+      "tipo": "mensaje",
+      "texto": "Okay, ¿Me comparte el CURP de su tutor?",
+      "estado": "activo"
+    },
+    {
+      "id": "dd1",
+      "trigger": "dd1",
+      "categoria": "requisitos_titular",
+      "paso_flujo": "s_datos_personales",
+      "cuando_usar": "Cliente no puede recoger la SIM: ofrecer a nombre de amigo o familiar con INE",
+      "tipo": "mensaje",
+      "texto": "En ese caso, le puedo ofrecer realizar el proceso a nombre de un amigo o familiar tenga INE vigente y este de acuerdo en ser el titular de la linea y que se utilicen sus datos",
+      "estado": "activo"
+    },
+    {
+      "id": "dp1",
+      "trigger": "dp1",
+      "categoria": "requisitos_titular",
+      "paso_flujo": "s_datos_personales",
+      "cuando_usar": "Cliente sin INE propia: ofrecer SIM física a nombre de familiar o amigo",
+      "tipo": "mensaje",
+      "texto": "Entiendo, en ese caso puedo ofrecerle realizar el proceso con una SIM fisica a nombre de algún familiar o amigo, que acepte quedar como titular de la línea y pueda recoger la SIM en un Centro de Atencion presentando su INE vigente",
+      "estado": "activo"
+    },
+    {
+      "id": "ex1",
+      "trigger": "ex1",
+      "categoria": "requisitos_titular",
+      "paso_flujo": "s_datos_personales",
+      "cuando_usar": "Cliente que dejó Movistar hace poco: debe esperar 30 días",
+      "tipo": "mensaje",
+      "texto": "Disculpe, veo que hace poco realizó un cambio de compañia y dejo de ser cliente Movistar el 18/11, si desea volver a cambiarse a Movistar debe esperar al menos 30 días, puede volver a comunicarse por este canal luego del 18/12 para volver a realizar su cambio y que pueda disfrutar de los beneficios de Movistar",
+      "texto_plantilla": "Disculpe, veo que hace poco realizó un cambio de compañia y dejo de ser cliente Movistar el {fecha_baja}, si desea volver a cambiarse a Movistar debe esperar al menos 30 días, puede volver a comunicarse por este canal luego del {fecha_reingreso} para volver a realizar su cambio y que pueda disfrutar de los beneficios de Movistar",
+      "variables": [
+        "fecha_baja",
+        "fecha_reingreso"
+      ],
+      "estado": "activo",
+      "revisar": "El original tenía fechas fijas (18/11 y 18/12); ahora son variables."
+    },
+    {
+      "id": "cc0",
+      "trigger": "cc0",
+      "categoria": "sim_fisica_cac",
+      "paso_flujo": "n_ofrece_cac",
+      "cuando_usar": "Pedir el código postal para buscar centros de atención",
+      "tipo": "mensaje",
+      "texto": "Si me comparte su codigo postal, le compartiré los centros cercanos que tenemos disponibles para que pueda recoger su SIM",
+      "estado": "activo"
+    },
+    {
+      "id": "qq2",
+      "trigger": "qq2",
+      "categoria": "sim_fisica_cac",
+      "paso_flujo": "n_ofrece_cac",
+      "cuando_usar": "Pedir el código postal",
+      "tipo": "mensaje",
+      "texto": "¿Me comparte su codigo postal?",
+      "estado": "activo"
+    },
+    {
+      "id": "ps4",
+      "trigger": "ps4",
+      "categoria": "sim_fisica_cac",
+      "paso_flujo": "n_ofrece_cac",
+      "cuando_usar": "Pedir el código postal para buscar centros de recojo de SIM",
+      "tipo": "mensaje",
+      "texto": "Perfecto, ahora, ¿me comparte su código postal para buscarle los centros de atención disponibles para el recojo de su SIM?",
+      "estado": "activo"
+    },
+    {
+      "id": "cc6",
+      "trigger": "cc6",
+      "categoria": "sim_fisica_cac",
+      "paso_flujo": "n_ofrece_cac",
+      "cuando_usar": "Cliente no puede ir a ningún centro: pedir CP de su trabajo o zona frecuente",
+      "tipo": "mensaje",
+      "texto": "Entiendo, en ese caso me puede brindar el codigo postal de su trabajo o de alguna zona que frecuente y le buscaré los centros de atencion cercanos",
+      "estado": "activo"
+    },
+    {
+      "id": "cc8",
+      "trigger": "cc8",
+      "categoria": "sim_fisica_cac",
+      "paso_flujo": "n_ofrece_cac",
+      "cuando_usar": "Ofrecer eSIM para no recoger la SIM en un centro",
+      "tipo": "mensaje",
+      "texto": "¿Le gustaria realizar su proceso con eSIM? De esa manera no tendrias que recoger la SIM en un centro de atencion",
+      "estado": "activo"
+    },
+    {
+      "id": "cc9",
+      "trigger": "cc9",
+      "categoria": "sim_fisica_cac",
+      "paso_flujo": "n_ofrece_cac",
+      "cuando_usar": "Explicar que para conservar su número debe recoger SIM nueva en un centro",
+      "tipo": "mensaje",
+      "texto": "Comprendo, pero para realizar el cambio conservando su numero, debe recoger una nueva SIM Movistar en un centro de atencion",
+      "estado": "activo"
+    },
+    {
+      "id": "d5",
+      "trigger": "d5",
+      "categoria": "sim_fisica_cac",
+      "paso_flujo": "n_cac_acepta",
+      "cuando_usar": "Compartir los centros de atención más cercanos",
+      "tipo": "mensaje",
+      "texto": "Disculpe, estos son los centros de atencion mas cercanos que tenemos disponibles",
+      "estado": "activo"
+    },
+    {
+      "id": "dd5",
+      "trigger": "dd5",
+      "categoria": "sim_fisica_cac",
+      "paso_flujo": "n_cac_acepta",
+      "cuando_usar": "Compartir el único centro de atención cercano",
+      "tipo": "mensaje",
+      "texto": "Disculpe, este es el centro de atencion mas cercano que tenemos disponible.",
+      "estado": "activo"
+    },
+    {
+      "id": "cc4",
+      "trigger": "cc4",
+      "categoria": "sim_fisica_cac",
+      "paso_flujo": "n_cac_acepta",
+      "cuando_usar": "Confirmar cuál centro de atención es",
+      "tipo": "mensaje",
+      "texto": "Claro, ¿te refieres a este centro de atencion?",
+      "estado": "activo"
+    },
+    {
+      "id": "cc5",
+      "trigger": "cc5",
+      "categoria": "sim_fisica_cac",
+      "paso_flujo": "n_cac_acepta",
+      "cuando_usar": "Preguntar si hay inconveniente con la fecha o sucursal asignada",
+      "tipo": "mensaje",
+      "texto": "Disculpe, ¿Tiene algun inconveniente con la fecha o la sucursal brindada?",
+      "estado": "activo"
+    },
+    {
+      "id": "cc7",
+      "trigger": "cc7",
+      "categoria": "sim_fisica_cac",
+      "paso_flujo": "n_cac_acepta",
+      "cuando_usar": "Preguntar qué le parecen los centros compartidos",
+      "tipo": "mensaje",
+      "texto": "¿Que le parecen estos centros de atencion?",
+      "estado": "activo"
+    },
+    {
+      "id": "aa6",
+      "trigger": "aa6",
+      "categoria": "sim_fisica_cac",
+      "paso_flujo": "n_cac_acepta",
+      "cuando_usar": "Indicar la ubicación del centro de atención",
+      "tipo": "mensaje",
+      "texto": "Se encuentra en esta ubicacion",
+      "estado": "activo"
+    },
+    {
+      "id": "a9",
+      "trigger": "a9",
+      "categoria": "sim_fisica_cac",
+      "paso_flujo": "n_cac_acepta",
+      "cuando_usar": "Indicar la fecha asignada para retirar la SIM",
+      "tipo": "fragmento",
+      "texto": "asignare el retiro de su SIM para el dia /10/2026",
+      "texto_plantilla": "asignare el retiro de su SIM para el dia {fecha}",
+      "variables": [
+        "fecha"
+      ],
+      "estado": "activo",
+      "revisar": "El original tiene fecha fija con mes y día incompletos (/10/2026); ahora es variable {fecha}."
+    },
+    {
+      "id": "qq1",
+      "trigger": "qq1",
+      "categoria": "sim_fisica_cac",
+      "paso_flujo": "n_cac_acepta",
+      "cuando_usar": "Preguntar si continúa con SIM física",
+      "tipo": "mensaje",
+      "texto": "¿Le gustaria continuar con una SIM fisica?",
+      "estado": "activo"
+    },
+    {
+      "id": "qq5",
+      "trigger": "qq5",
+      "categoria": "sim_fisica_cac",
+      "paso_flujo": "n_cac_acepta",
+      "cuando_usar": "Preguntar si le parece bien recoger su SIM mañana",
+      "tipo": "mensaje",
+      "texto": "¿Le parece bien recoger su SIM mañana?",
+      "estado": "activo"
+    },
+    {
+      "id": "p1",
+      "trigger": "p1",
+      "categoria": "sim_fisica_cac",
+      "paso_flujo": "n_cac_acepta",
+      "cuando_usar": "Cliente pregunta si el retiro de la SIM tiene costo",
+      "tipo": "mensaje",
+      "texto": "El retiro de la SIM es totalmente gratis. No deberá pagar nada para recoger su SIM ",
+      "estado": "activo"
+    },
+    {
+      "id": "p6",
+      "trigger": "p6",
+      "categoria": "sim_fisica_cac",
+      "paso_flujo": "n_cac_acepta",
+      "cuando_usar": "Cliente pregunta cuándo tiene su línea activa tras recoger la SIM",
+      "tipo": "mensaje",
+      "texto": "Al recoger su SIM y activarlo ya contarás con tu linea activa con los beneficios de tu plan sin pago inicial",
+      "estado": "activo"
+    },
+    {
+      "id": "ppp5",
+      "trigger": "ppp5",
+      "categoria": "sim_fisica_cac",
+      "paso_flujo": "n_cac_acepta",
+      "cuando_usar": "Recordar documentos necesarios para recoger la SIM",
+      "tipo": "mensaje",
+      "texto": "Para recoger la SIM debe contar con INE o Pasaporte original y vigente",
+      "estado": "activo"
+    },
+    {
+      "id": "dcc",
+      "trigger": "dcc",
+      "categoria": "sim_fisica_cac",
+      "paso_flujo": "n_cac_acepta",
+      "cuando_usar": "Aclarar que la SIM se recoge en un centro de atención",
+      "tipo": "mensaje",
+      "texto": "Disculpe, debe recoger su SIM de uno de nuestros centros de atencion Movistar\n",
+      "estado": "activo"
+    },
+    {
+      "id": "oc1",
+      "trigger": "oc1",
+      "categoria": "sim_fisica_cac",
+      "paso_flujo": "n_cac_acepta",
+      "cuando_usar": "Cliente pregunta si puede ir directo a sucursal",
+      "tipo": "mensaje",
+      "texto": "Si acude a sucursal, la SIM estará disponible para recoger a partir de mañana. Por el proceso de activación, no es posible recoger el mismo día, por lo que tendría que acudir dos veces a la sucursal: una para realizar la gestion y otra para recoger la SIM",
+      "estado": "activo"
+    },
+    {
+      "id": "ocd",
+      "trigger": "ocd",
+      "categoria": "sim_fisica_cac",
+      "paso_flujo": "n_cac_acepta",
+      "cuando_usar": "Comparar hacer el trámite por chat vs en sucursal",
+      "tipo": "mensaje",
+      "texto": "Si realizamos el proceso por este canal, solo tendria que acudir a la sucursal para retirar su SIM, si lo realiza en una sucursal, tendria que acudir dos veces, la primera para gestionar su cambio y la segunda para retirar su SIM, debido a que necesitamos al menos 24 horas para realizar el cambio de compañia",
+      "estado": "activo"
+    },
+    {
+      "id": "ppp9",
+      "trigger": "ppp9",
+      "categoria": "sim_fisica_cac",
+      "paso_flujo": "n_cac_acepta",
+      "cuando_usar": "Cliente pregunta si es mejor ir a sucursal",
+      "tipo": "mensaje",
+      "texto": "No, si acude a una sucursal, debe acudir dos veces, la primera para realizar la gestion, y la segunda para recoger la SIM, es mas rapido realizar la gestion por este canal para aprovechar nuestros beneficios exclusivos",
+      "estado": "activo"
+    },
+    {
+      "id": "c5",
+      "trigger": "c5",
+      "categoria": "sim_fisica_cac",
+      "paso_flujo": "n_cac_acepta",
+      "cuando_usar": "Cliente no puede recoger la SIM: no se puede continuar",
+      "tipo": "mensaje",
+      "texto": "Si no puede recoger su SIM, no podremos continuar con el proceso",
+      "estado": "activo"
+    },
+    {
+      "id": "dd6",
+      "trigger": "dd6",
+      "categoria": "sim_fisica_cac",
+      "paso_flujo": "n_cac_acepta",
+      "cuando_usar": "Cliente no puede ir a ningún centro: no se puede continuar",
+      "tipo": "mensaje",
+      "texto": "Si no puedo recoger la SIM en ninguno de los centros de atencion brindados, no podremos continuar con el proceso",
+      "estado": "activo"
+    },
+    {
+      "id": "es7",
+      "trigger": "es7",
+      "categoria": "sim_fisica_cac",
+      "paso_flujo": "n_cac_acepta",
+      "cuando_usar": "Cliente elige continuar con SIM física",
+      "tipo": "mensaje",
+      "texto": "Okay, continuamos con SIM fisica",
+      "estado": "activo"
+    },
+    {
+      "id": "es8",
+      "trigger": "es8",
+      "categoria": "sim_fisica_cac",
+      "paso_flujo": "n_cac_acepta",
+      "cuando_usar": "Ofrecer continuar con SIM física",
+      "tipo": "mensaje",
+      "texto": "Continuamos con SIM fisica si lo prefieres",
+      "variante_de": "es7",
+      "estado": "activo"
+    },
+    {
+      "id": "ccd",
+      "trigger": "ccd",
+      "categoria": "domicilio",
+      "paso_flujo": "n_pide_domicilio",
+      "cuando_usar": "Ofrecer envío a domicilio gratuito",
+      "tipo": "mensaje",
+      "texto": "Tambien contamos con envio a domicilio y es totalmente gratuito. La SIM llegaría de 3 a 5 dias hábiles, además usted se quedaría sin servicio despues de haber recibido su chip🤝",
+      "estado": "activo"
+    },
+    {
+      "id": "dd9",
+      "trigger": "dd9",
+      "categoria": "domicilio",
+      "paso_flujo": "n_sin_cobertura",
+      "cuando_usar": "Sin cobertura de envío en la zona del cliente",
+      "tipo": "mensaje",
+      "texto": "Disculpe, no contamos con cobertura de envio en su zona",
+      "estado": "activo"
+    },
+    {
+      "id": "es0",
+      "trigger": "es0",
+      "categoria": "esim",
+      "paso_flujo": "s_valida_equipo",
+      "cuando_usar": "Cliente pregunta qué es una eSIM",
+      "tipo": "mensaje",
+      "texto": "La eSIM es una SIM electrónica que no es física, se activa directamente en tu dispositivo compatible, a diferencia de la SIM normal que es una tarjeta física que insertas en tu teléfono",
+      "estado": "activo"
+    },
+    {
+      "id": "es3",
+      "trigger": "es3",
+      "categoria": "esim",
+      "paso_flujo": "s_valida_equipo",
+      "cuando_usar": "Ofrecer línea nueva directamente con eSIM",
+      "tipo": "mensaje",
+      "texto": "O si desea, le puedo brindar una linea nueva directamente con eSIM",
+      "estado": "activo"
+    },
+    {
+      "id": "es4",
+      "trigger": "es4",
+      "categoria": "esim",
+      "paso_flujo": "s_valida_equipo",
+      "cuando_usar": "Pedir captura de *#06# para verificar compatibilidad eSIM",
+      "tipo": "mensaje",
+      "texto": "Para verificar si tu equipo es compatible con nuestra eSIM, por favor sigue estos pasos:\n\n1️⃣ Abre la aplicación de llamadas de tu teléfono.\n\n2️⃣ Marca *#06# como si fueras a realizar una llamada.\n\n3️⃣ Envíame una captura de pantalla de la información que aparezca para verificar la compatibilidad de tu equipo.",
+      "estado": "activo"
+    },
+    {
+      "id": "es5",
+      "trigger": "es5",
+      "categoria": "esim",
+      "paso_flujo": "s_valida_equipo",
+      "cuando_usar": "Ofrecer eSIM (sin pasos de verificación)",
+      "tipo": "mensaje",
+      "texto": "¿Te gustaría realizar el proceso mediante eSIM? Así podrás activar tu línea de forma digital y sin necesidad de acudir a una sucursal.",
+      "variante_de": "es9",
+      "estado": "activo"
+    },
+    {
+      "id": "es9",
+      "trigger": "es9",
+      "categoria": "esim",
+      "paso_flujo": "s_valida_equipo",
+      "cuando_usar": "Ofrecer eSIM e indicar pasos para verificar compatibilidad",
+      "tipo": "mensaje",
+      "texto": "¿Te gustaría realizar el proceso mediante eSIM? Así podrás activar tu línea de forma digital y sin necesidad de acudir a una sucursal.\n\n📱 Para verificar si tu equipo es compatible con nuestra eSIM, por favor sigue estos pasos:\n\n1️⃣ Abre la aplicación de llamadas de tu teléfono.\n\n2️⃣ Marca *#06# como si fueras a realizar una llamada.\n\n3️⃣ Envíame una captura de pantalla de la información que aparezca para verificar la compatibilidad de tu equipo.",
+      "variante_de": "es4",
+      "estado": "activo"
+    },
+    {
+      "id": "ees4",
+      "trigger": "ees4",
+      "categoria": "esim",
+      "paso_flujo": "s_valida_equipo",
+      "cuando_usar": "Pedir captura de *#06# (versión corta)",
+      "tipo": "mensaje",
+      "texto": "Okay, ahora, ¿puede marcar *#06# y enviarme una captura de pantalla de lo que le aparece?",
+      "variante_de": "es4",
+      "estado": "activo"
+    },
+    {
+      "id": "esss3",
+      "trigger": "esss3",
+      "categoria": "esim",
+      "paso_flujo": "s_valida_equipo",
+      "cuando_usar": "Pedir captura de *#06# (versión sin pasos numerados)",
+      "tipo": "mensaje",
+      "texto": "Para verificar si tu equipo es compatible con nuestra eSIM, por favor marca *#06# como si fueras a realizar una llamada.\n\nY luego envíame una captura de pantalla de la información que aparezca para verificar la compatibilidad de tu equipo.",
+      "variante_de": "es4",
+      "estado": "activo"
+    },
+    {
+      "id": "esss4",
+      "trigger": "esss4",
+      "categoria": "esim",
+      "paso_flujo": "s_valida_equipo",
+      "cuando_usar": "Pedir captura de *#06# tras aceptar eSIM",
+      "tipo": "mensaje",
+      "texto": "Okay, para verificar si tu equipo es compatible con nuestra eSIM, por favor sigue estos pasos:\n\n1️⃣ Abre la aplicación de llamadas de tu teléfono.\n\n2️⃣ Marca *#06# como si fueras a realizar una llamada.\n\n3️⃣ Envíame una captura de pantalla de la información que aparezca para verificar la compatibilidad de tu equipo.",
+      "variante_de": "es4",
+      "estado": "activo"
+    },
+    {
+      "id": "ess0",
+      "trigger": "ess0",
+      "categoria": "esim",
+      "paso_flujo": "s_valida_equipo",
+      "cuando_usar": "Cliente teme mostrar su IMEI: solo se necesita el EID",
+      "tipo": "mensaje",
+      "texto": "No se preocupe, no necesito su IMEI, puede taparlo si quiere.\n\nNecesito verificar que cuentes con un codigo de compatibilidad EID.",
+      "estado": "activo"
+    },
+    {
+      "id": "ess3",
+      "trigger": "ess3",
+      "categoria": "esim",
+      "paso_flujo": "s_valida_equipo",
+      "cuando_usar": "Cliente no quiere enviar la captura: es indispensable para eSIM",
+      "tipo": "mensaje",
+      "texto": "Comprendo, pero necesito la captura solicitada para continuar el proceso en modalidad eSIM",
+      "estado": "activo"
+    },
+    {
+      "id": "ess4",
+      "trigger": "ess4",
+      "categoria": "esim",
+      "paso_flujo": "s_valida_equipo",
+      "cuando_usar": "Preguntar si en la pantalla aparece un código EID",
+      "tipo": "mensaje",
+      "texto": "En el cuadro que le aparece al marcar el codigo solicitado, ¿cuenta con un codigo EID? Y si es asi, ¿podria brindarme una captura del codigo?",
+      "estado": "activo"
+    },
+    {
+      "id": "ess5",
+      "trigger": "ess5",
+      "categoria": "esim",
+      "paso_flujo": "s_valida_equipo",
+      "cuando_usar": "Pedir que verifique haber marcado bien *#06#",
+      "tipo": "mensaje",
+      "texto": "¿Puede asegurarse de que marco el codigo *#06# correctamente?",
+      "estado": "activo"
+    },
+    {
+      "id": "ess6",
+      "trigger": "ess6",
+      "categoria": "esim",
+      "paso_flujo": "s_valida_equipo",
+      "cuando_usar": "Pedir captura del código EID",
+      "tipo": "mensaje",
+      "texto": "¿Me puede brindar una captura del codigo EID que aparece debajo?",
+      "estado": "activo"
+    },
+    {
+      "id": "ess8",
+      "trigger": "ess8",
+      "categoria": "esim",
+      "paso_flujo": "s_valida_equipo",
+      "cuando_usar": "Cliente cree que necesita línea activa para marcar el código",
+      "tipo": "mensaje",
+      "texto": "No se preocupe, no necesita contar con linea activa para marcar el codigo solicitado",
+      "estado": "activo"
+    },
+    {
+      "id": "ess9",
+      "trigger": "ess9",
+      "categoria": "esim",
+      "paso_flujo": "s_valida_equipo",
+      "cuando_usar": "Cliente no ve el EID: indicar que deslice el cuadro hacia abajo",
+      "tipo": "mensaje",
+      "texto": "Puede deslizar el cuadro hacia abajo y verificar si se encuentra un codigo que dice \"EID\"",
+      "estado": "activo"
+    },
+    {
+      "id": "nn4",
+      "trigger": "nn4",
+      "categoria": "esim",
+      "paso_flujo": "s_valida_equipo",
+      "cuando_usar": "Cliente se niega a enviar captura: es necesaria para verificar compatibilidad",
+      "tipo": "mensaje",
+      "texto": "Comprendo, pero necesitamos la captura solicitada para verificar la compatibilidad de su equipo con nuestras eSIM",
+      "estado": "activo"
+    },
+    {
+      "id": "neq",
+      "trigger": "neq",
+      "categoria": "esim",
+      "paso_flujo": "c_esim_mx",
+      "cuando_usar": "Equipo compatible: continuar y recordar que debe estar en México con INE",
+      "tipo": "mensaje",
+      "texto": "Perfecto, tu equipo es compatible con eSIM, por lo que podemos continuar con el proceso. 😊\nTen en cuenta que, para finalizar la contratación y activar tu línea, es indispensable estar en México y contar con tu INE original y vigente.",
+      "estado": "activo"
+    },
+    {
+      "id": "ess7",
+      "trigger": "ess7",
+      "categoria": "esim",
+      "paso_flujo": "s_datos_personales",
+      "cuando_usar": "Cliente sin correo Gmail o iCloud: crear uno o continuar con SIM física",
+      "tipo": "mensaje",
+      "texto": "En ese caso, para enviarte la eSIM necesitamos que puedas crear un correo electrónico con dominio Gmail o iCloud. Esto es un requisito del sistema\n\nO si quieres, podemos continuar con una SIM fisica\n\n¿Que prefieres?",
+      "estado": "activo"
+    },
+    {
+      "id": "lnn6",
+      "trigger": "lnn6",
+      "categoria": "esim",
+      "paso_flujo": "s_datos_personales",
+      "cuando_usar": "Correo con dominio no compatible: pedir uno @gmail.com o @icloud.com",
+      "tipo": "mensaje",
+      "texto": "Disculpe, ese dominio de correo no es compatible con nuestro sistema. Para continuar con el proceso de portabilidad mediante eSIM, necesitamos un correo electrónico que termine en @gmail.com o @icloud.com. ¿Podría proporcionarnos uno, por favor?",
+      "estado": "activo"
+    },
+    {
+      "id": "ln6",
+      "trigger": "ln6",
+      "categoria": "esim",
+      "paso_flujo": "s_datos_personales",
+      "cuando_usar": "Correo no compatible: solo se envía eSIM a Gmail o iCloud",
+      "tipo": "mensaje",
+      "texto": "Disculpe, el sistema solo nos permite el envio de la eSIM a correos Gmail o Icloud, ¿nos puede brindar algun correo con alguno de estos dominios?",
+      "estado": "activo"
+    },
+    {
+      "id": "es1",
+      "trigger": "es1",
+      "categoria": "esim",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente de recargas quiere cambiarse: SIM física y luego eSIM en el centro",
+      "tipo": "mensaje",
+      "texto": "Disculpe, si desea su cambio con recargas, gestionamos el proceso con una SIM física y al momento de retirar tu SIM, luego de activarla y en el mismo momento, puedes hacer el cambio a E-SIM en el centro de atención, sin costo adicional. ¿Le parece bien?",
+      "estado": "activo",
+      "revisar": "Verificar con el equipo si sigue vigente este camino (SIM física y luego eSIM sin costo en el centro)."
+    },
+    {
+      "id": "es2",
+      "trigger": "es2",
+      "categoria": "esim",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente quiere eSIM pero eligió SIM física: puede cambiarla en el centro",
+      "tipo": "mensaje",
+      "texto": "Si desea, cuando acuda al centro de atencion para retirar su SIM, puede acudir acompañado de un amigo o familiar que acepte SIM fisica, activarla, y luego realizar el cambio a eSIM sin costo adicional",
+      "estado": "activo"
+    },
+    {
+      "id": "es6",
+      "trigger": "es6",
+      "categoria": "esim",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pregunta cómo recibe la eSIM",
+      "tipo": "mensaje",
+      "texto": "Le enviamos un codigo QR a su correo electronico, y al escanearlo activas la eSIM",
+      "estado": "activo"
+    },
+    {
+      "id": "ess1",
+      "trigger": "ess1",
+      "categoria": "esim",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente sin equipo compatible o sin Gmail: SIM física y luego eSIM en el centro",
+      "tipo": "mensaje",
+      "texto": "En ese caso, podemos gestionar el proceso con una SIM física y al momento de retirar tu SIM, luego de activarla y en el mismo momento, puedes hacer el cambio a E-SIM en el centro de atención, sin costo adicional",
+      "estado": "activo"
+    },
+    {
+      "id": "ps6",
+      "trigger": "ps6",
+      "categoria": "esim",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Portabilidad: ofrecer eSIM para no ir a un centro",
+      "tipo": "mensaje",
+      "texto": "¿Le gustaria realizar su cambio con eSIM? De esa manera no tendrias que recoger la SIM en un centro de atencion",
+      "estado": "activo"
+    },
+    {
+      "id": "g1",
+      "trigger": "g1",
+      "categoria": "esim",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Ofrecer portabilidad con eSIM con plan mensual",
+      "tipo": "mensaje",
+      "texto": "Si desea, puedo ofrecerle su portabilidad directamente con eSIM, con un plan mensual, asi no tienes que recoger la SIM en un centro de atencion",
+      "estado": "activo"
+    },
+    {
+      "id": "dd2",
+      "trigger": "dd2",
+      "categoria": "esim",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente no puede recoger SIM: ofrecer línea nueva prepago eSIM",
+      "tipo": "mensaje",
+      "texto": "O si quiere, le podemos brindar una linea nueva prepago eSIM",
+      "estado": "activo"
+    },
+    {
+      "id": "ddd5",
+      "trigger": "ddd5",
+      "categoria": "esim",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Ofrecer eSIM con plan mensual cuando no puede recoger SIM",
+      "tipo": "mensaje",
+      "texto": "Si quiere, le puedo ofrecer realizar el proceso con eSIM con un plan mensual",
+      "estado": "activo"
+    },
+    {
+      "id": "dd3",
+      "trigger": "dd3",
+      "categoria": "esim",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente quiere portabilidad con eSIM en prepago: solo plan mensual",
+      "tipo": "mensaje",
+      "texto": "Disculpe, si desea su portabilidad directamente con eSIM, solo se la podemos brindar con un plan mensual",
+      "estado": "activo"
+    },
+    {
+      "id": "pp5",
+      "trigger": "pp5",
+      "categoria": "esim",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Ofrecer eSIM con plazo de 24 a 48 horas",
+      "tipo": "mensaje",
+      "texto": "O si quieres, podemos realizar el proceso con eSIM, de esa manera, el cambio se efectua en un plazo de 24 a 48, y cuando te quedes sin linea en tu compañia actual, puedes activar tu eSIM Movistar para disfrutar de tu linea.",
+      "estado": "activo"
+    },
+    {
+      "id": "ps7",
+      "trigger": "ps7",
+      "categoria": "esim",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Explicar que tarda 24 a 48 horas en quedarse sin línea (eSIM)",
+      "tipo": "mensaje",
+      "texto": "Tardará de 24 a 48 horas en quedarse sin linea, una vez se quede sin linea ya puede activar su eSIM",
+      "estado": "activo"
+    },
+    {
+      "id": "op2",
+      "trigger": "op2",
+      "categoria": "esim",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pregunta cuándo llega el QR de la eSIM",
+      "tipo": "mensaje",
+      "texto": "Recibirás el codigo QR para activar tu eSIM en tu correo electrónico en un plazo de 24 a 48 horas",
+      "estado": "activo"
+    },
+    {
+      "id": "op3",
+      "trigger": "op3",
+      "categoria": "esim",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pregunta cuándo llega el QR de la eSIM (variante)",
+      "tipo": "mensaje",
+      "texto": "Recibirás el codigo QR para activar tu eSIM en tu correo electrónico en un plazo de 24 a 48 horas",
+      "variante_de": "op2",
+      "estado": "activo"
+    },
+    {
+      "id": "op4",
+      "trigger": "op4",
+      "categoria": "esim",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Informar que el QR llega a partir de cierto día",
+      "tipo": "mensaje",
+      "texto": "Recibirás el codigo QR para activar tu eSIM en tu correo electrónico a partir del lunes.",
+      "texto_plantilla": "Recibirás el codigo QR para activar tu eSIM en tu correo electrónico a partir del {dia}.",
+      "variables": [
+        "dia"
+      ],
+      "estado": "activo",
+      "revisar": "El original decía \"a partir del lunes\"; ahora es variable {dia}."
+    },
+    {
+      "id": "op5",
+      "trigger": "op5",
+      "categoria": "esim",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Explicar cuándo y cómo activar la eSIM en portabilidad",
+      "tipo": "mensaje",
+      "texto": "Cuando haces portabilidad con eSIM, te quedarás sin línea con tu compañía actual a partir de las 00:00 horas del día asignado para el cambio. \n\nEn ese momento ya no tendrás servicio con tu línea anterior, y ahí podrás escanear el código QR que te enviamos por correo para activar tu eSIM Movistar y comenzar a usar tu línea con nosotros.\n\nEs importante no activar el eSIM antes de quedarte sin línea con tu compañía actual, para evitar que el eSIM se queme y ya no funcione.",
+      "estado": "activo"
+    },
+    {
+      "id": "w3",
+      "trigger": "w3",
+      "categoria": "esim",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pregunta cómo desactivar su eSIM anterior",
+      "tipo": "mensaje",
+      "texto": "Para desactivar tu eSIM anterior, normalmente debes ingresar a la configuración de tu teléfono en la sección de \"Datos móviles\" o \"Planes celulares\" y seleccionar la opción para eliminar o desactivar el eSIM que estás utilizando actualmente. ",
+      "estado": "activo"
+    },
+    {
+      "id": "w4",
+      "trigger": "w4",
+      "categoria": "esim",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pregunta cuándo hacer el registro (eSIM)",
+      "tipo": "mensaje",
+      "texto": "Debe realizar el proceso luego de activar su eSIM",
+      "estado": "activo"
+    },
+    {
+      "id": "w7",
+      "trigger": "w7",
+      "categoria": "esim",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pregunta cuánto tarda (eSIM)",
+      "tipo": "mensaje",
+      "texto": "Alrededor de 24 a 48 horas",
+      "estado": "activo"
+    },
+    {
+      "id": "w8",
+      "trigger": "w8",
+      "categoria": "esim",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente espera el QR: recordar no escanearlo antes de perder línea",
+      "tipo": "mensaje",
+      "texto": "Así es, solo debes esperar a recibir el código QR para activar tu eSIM. Recuerda no escanear el QR hasta que tu línea actual deje de funcionar para evitar problemas con la activación. ",
+      "estado": "activo"
+    },
+    {
+      "id": "w9",
+      "trigger": "w9",
+      "categoria": "esim",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pregunta cuándo se corta su línea (eSIM)",
+      "tipo": "mensaje",
+      "texto": "Tu linea se cortara en un plazo de 24 a 48 horas, una vez te quedes sin linea, ya puedes escanear el codigo QR para activar tu eSIM",
+      "estado": "activo"
+    },
+    {
+      "id": "ln3",
+      "trigger": "ln3",
+      "categoria": "linea_nueva",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Ofrecer línea nueva con eSIM",
+      "tipo": "mensaje",
+      "texto": "¿Le gustaria su linea nueva con eSIM? De esa manera no tendrias que recoger la SIM en un centro de atencion",
+      "estado": "activo"
+    },
+    {
+      "id": "ln4",
+      "trigger": "ln4",
+      "categoria": "linea_nueva",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Equipo no compatible con eSIM: se continúa con SIM física",
+      "tipo": "mensaje",
+      "texto": "Disculpe, no contamos con compatibilidad con eSIM con su equipo, continuamos con una SIM fisica",
+      "estado": "activo"
+    },
+    {
+      "id": "ln5",
+      "trigger": "ln5",
+      "categoria": "linea_nueva",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Equipo no compatible con eSIM: preguntar si continúa con SIM física",
+      "tipo": "mensaje",
+      "texto": "Disculpe, no contamos con compatibilidad con eSIM con su equipo, ¿Le gustaria continuar con una SIM fisica?",
+      "estado": "activo"
+    },
+    {
+      "id": "lnn4",
+      "trigger": "lnn4",
+      "categoria": "linea_nueva",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Equipo no compatible con eSIM (variante)",
+      "tipo": "mensaje",
+      "texto": "Disculpe, en ese caso, no contamos con compatibilidad con eSIM con su equipo, continuamos con una SIM fisica",
+      "variante_de": "ln4",
+      "estado": "activo"
+    },
+    {
+      "id": "lnn5",
+      "trigger": "lnn5",
+      "categoria": "linea_nueva",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Equipo no compatible con eSIM (variante, pregunta)",
+      "tipo": "mensaje",
+      "texto": "Disculpe, en ese caso, no contamos con compatibilidad con eSIM con su equipo, ¿Le gustaria continuar con una SIM fisica?",
+      "variante_de": "ln5",
+      "estado": "activo"
+    },
+    {
+      "id": "pp7",
+      "trigger": "pp7",
+      "categoria": "linea_nueva",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pide una LADA específica",
+      "tipo": "mensaje",
+      "texto": "Una disculpa, pero la LADA la asigna el sistema directamente, por lo que no se podría garantizar alguna en específico al contratar una línea nueva con Movistar.",
+      "estado": "activo"
+    },
+    {
+      "id": "q8",
+      "trigger": "q8",
+      "categoria": "adicion",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Preguntar si quiere adicionar una línea nueva a su cuenta",
+      "tipo": "mensaje",
+      "texto": "¿Le gustaria adicionar una linea nueva a su cuenta con este plan?",
+      "estado": "activo"
+    },
+    {
+      "id": "s8",
+      "trigger": "s8",
+      "categoria": "adicion",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Preguntar si quiere adicionar una línea nueva con este plan",
+      "tipo": "mensaje",
+      "texto": "¿Le gustaria adicionar una linea nueva a su cuenta con este plan?",
+      "estado": "activo"
+    },
+    {
+      "id": "ad0",
+      "trigger": "ad0",
+      "categoria": "adicion",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente quiere adición pero su línea base es prepago",
+      "tipo": "mensaje",
+      "texto": "Disculpe, no podemos brindarle una linea nueva adicional debido a que su linea base es prepago. ¿Le gustaria en cambio una linea nueva independiente?",
+      "estado": "activo"
+    },
+    {
+      "id": "ad1",
+      "trigger": "ad1",
+      "categoria": "adicion",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente quiere líneas nuevas con eSIM dentro de una adición",
+      "tipo": "mensaje",
+      "texto": "Disculpe, si desea las lineas nuevas con eSIM, se las podemos brindar pero tendrian que ser sin adicion, no contaría con el 15% de descuento los primeros meses",
+      "estado": "activo",
+      "revisar": "Menciona un 15% de descuento: verificar vigencia."
+    },
+    {
+      "id": "ad2",
+      "trigger": "ad2",
+      "categoria": "adicion",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Ofrecer línea nueva eSIM independiente (sin adición)",
+      "tipo": "mensaje",
+      "texto": "Okay, si desea una linea nueva con eSIM, podemos brindarsela, pero seria una linea nueva independiente, ¿le parece bien?",
+      "estado": "activo"
+    },
+    {
+      "id": "ad3",
+      "trigger": "ad3",
+      "categoria": "adicion",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Explicar qué es una adición y por qué no aplica con base prepago",
+      "tipo": "mensaje",
+      "texto": "Con \"adición\" me refiero a una línea adicional vinculada a su línea base existente (su número principal). En su caso, dado que su línea base es prepago, no es posible agregar una línea adicional vinculada a ella. En lugar de eso, podría contratar una línea nueva independiente si así lo desea. ¿Desea que le ayude con la contratación de una línea nueva independiente?\n",
+      "estado": "activo"
+    },
+    {
+      "id": "dd0",
+      "trigger": "dd0",
+      "categoria": "adicion",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "El número que dio el cliente ya es Movistar",
+      "tipo": "mensaje",
+      "texto": "Disculpe, el numero brindado ya es Movistar, ¿en que le puedo ayudar?",
+      "estado": "activo"
+    },
+    {
+      "id": "eq2",
+      "trigger": "eq2",
+      "categoria": "equipo",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pregunta por planes con equipo incluido",
+      "tipo": "mensaje",
+      "texto": "Disculpe, los planes no incluyen equipo. Sin embargo, si te cambias a Movistar con un plan mensual, en 30 días podrás solicitar un equipo, y mientras más tiempo permanezcas con nosotros, tendrás mejor financiación para el equipo. ¿Le parece bien?",
+      "estado": "activo"
+    },
+    {
+      "id": "eq3",
+      "trigger": "eq3",
+      "categoria": "equipo",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pregunta por planes con equipo incluido (versión portabilidad)",
+      "tipo": "mensaje",
+      "texto": "Disculpe, no contamos con planes con equipos incluidos, lo que puedo ofrecerte es realizar una portabilidad con nosotros y luego de 30 dias podras contar con financiación en la Tienda Movistar ¿quieres avanzar con esta opción? ",
+      "variante_de": "eq2",
+      "estado": "activo"
+    },
+    {
+      "id": "eq4",
+      "trigger": "eq4",
+      "categoria": "equipo",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pregunta por planes con equipo incluido (versión corta)",
+      "tipo": "mensaje",
+      "texto": "Disculpe, los planes no incluyen equipo. Si necesitas un equipo financiado, puedes hacerlo una vez hayas cumplido 30 días siendo cliente Movistar 😄",
+      "variante_de": "eq2",
+      "estado": "activo"
+    },
+    {
+      "id": "eq5",
+      "trigger": "eq5",
+      "categoria": "equipo",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pregunta cómo saber si su equipo está liberado",
+      "tipo": "mensaje",
+      "texto": "Para verificar si su equipo esta liberado, al reiniciar el equipo no debe figurarle el logo de su compañía, sino el logo de la marca del equipo. \nTambién puede consultar con su compañía o en la tienda donde lo adquirió. \nO ingresando un chip de cualquier compañia diferente a la suya. Esto lo puede validar con que le preste una un amigo o familiar",
+      "estado": "activo"
+    },
+    {
+      "id": "eq6",
+      "trigger": "eq6",
+      "categoria": "equipo",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pregunta cómo liberar su equipo",
+      "tipo": "mensaje",
+      "texto": "Para liberar su equipo, debe contactarse con su compañía actual o con un tecnico particular",
+      "estado": "activo"
+    },
+    {
+      "id": "p3",
+      "trigger": "p3",
+      "categoria": "facturacion_costos",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pregunta cuándo llega su primera factura (SIM física)",
+      "tipo": "mensaje",
+      "texto": "Su primera factura llegará aproximadamente a los 15 días a partir del día de activacion de su linea, dicha factura usted la podrá visualizar en la app Movistar Mx y en su correo electronico. \n\nEn dicha factura tendrás indicada la fecha de tu primer pago",
+      "estado": "activo"
+    },
+    {
+      "id": "p8",
+      "trigger": "p8",
+      "categoria": "facturacion_costos",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pregunta cuándo llega su primera factura (eSIM)",
+      "tipo": "mensaje",
+      "texto": "Su primera factura llegará en aproximadamente 15 días a partir de la fecha de activacion de su eSIM, dicha factura usted la podrá visualizar en la app Movistar Mx. En dicha factura tendrás indicada la fecha de tu primer pago ",
+      "estado": "activo"
+    },
+    {
+      "id": "p7",
+      "trigger": "p7",
+      "categoria": "facturacion_costos",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pregunta por costos de apertura",
+      "tipo": "mensaje",
+      "texto": "Además, cuenta con un Cargo por Apertura que tiene un costo total de $160 pesos. Se divide en 4 parcialidades de $40 pesos cada una que se verá reflejado en sus primeras 4 facturas mensuales",
+      "estado": "activo"
+    },
+    {
+      "id": "p9",
+      "trigger": "p9",
+      "categoria": "facturacion_costos",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pregunta qué es el cargo por apertura",
+      "tipo": "mensaje",
+      "texto": "el cargo por apertura es un concepto administrativo que se aplica al inicio del servicio y que sustituye el pago inmediato de la fianza anual. Su finalidad es facilitar la contratación, reduciendo el desembolso inicial del cliente, sin afectar la seguridad financiera del servicio.",
+      "estado": "activo"
+    },
+    {
+      "id": "pp6",
+      "trigger": "pp6",
+      "categoria": "facturacion_costos",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pregunta si paga algo al activar",
+      "tipo": "mensaje",
+      "texto": "Al activar tu linea ya contarás con los beneficios de tu plan sin pago inicial",
+      "estado": "activo"
+    },
+    {
+      "id": "fq5",
+      "trigger": "fq5",
+      "categoria": "facturacion_costos",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente teme cargos extra por exceder GB",
+      "tipo": "mensaje",
+      "texto": "No se preocupe, nuestros planes son controlados, por lo que no puede utilizar mas GBs que los de su plan y no se le realizaran cargos extras",
+      "estado": "activo"
+    },
+    {
+      "id": "ppp8",
+      "trigger": "ppp8",
+      "categoria": "facturacion_costos",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pregunta por el uso justo de apps ilimitadas",
+      "tipo": "mensaje",
+      "texto": "Las aplicaciones ilimitadas cuentan con una Política de uso justo de 500 MB diarios para utilizar a máxima velocidad. \n\nCuando alcanzas esos 500 MB, tu velocidad baja a 512 kbps por el resto del día, pero sigues navegando sin quedarte sin internet.",
+      "estado": "activo"
+    },
+    {
+      "id": "fpm",
+      "trigger": "fpm",
+      "categoria": "facturacion_costos",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pregunta qué es el Pasaporte Movistar",
+      "tipo": "mensaje",
+      "texto": "El Pasaporte Movistar es un beneficio que te otorga 5 GB para navegar en varios países, incluyendo Colombia, Argentina, Brasil, Paraguay, Perú, Uruguay, Venezuela, Bolivia, Chile, Ecuador, Francia, Italia, Reino Unido, Alemania, España y Portugal.",
+      "estado": "activo"
+    },
+    {
+      "id": "ppp7",
+      "trigger": "ppp7",
+      "categoria": "facturacion_costos",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente quiere cancelar su plan",
+      "tipo": "mensaje",
+      "texto": "Si en algun momento quieres cancelar tu plan, puedes comunicarte con atencion al cliente para cancelarlo",
+      "estado": "activo"
+    },
+    {
+      "id": "opm",
+      "trigger": "opm",
+      "categoria": "facturacion_costos",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Recomendar plan mensual frente a otras opciones",
+      "tipo": "mensaje",
+      "texto": "Le recomiendo realizar el cambio con un plan mensual debido a que tenemos beneficios exclusivos como 50% de descuento, GBs extra y hasta Youtube Premium gratis los primeros meses",
+      "estado": "activo",
+      "revisar": "Menciona 50% de descuento, GB extra y YouTube Premium: verificar vigencia."
+    },
+    {
+      "id": "opf",
+      "trigger": "opf",
+      "categoria": "facturacion_costos",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente duda por permanencia o compromiso",
+      "tipo": "mensaje",
+      "texto": "Puedes empezar a usar el servicio de inmediato con el 50% de descuento los dos primeros meses y en un futuro si lo requieres cambiarlo. No contamos con contratos de permanencia, por lo que te ofrecemos total flexibilidad a la hora de contratar con nosotros.",
+      "estado": "activo",
+      "revisar": "Menciona 50% de descuento los dos primeros meses: verificar vigencia."
+    },
+    {
+      "id": "omm",
+      "trigger": "omm",
+      "categoria": "facturacion_costos",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Recomendar mantener el plan al menos 3 meses",
+      "tipo": "mensaje",
+      "texto": "Le recomiendo mantener el plan por al menos 3 meses para disfrutar todos los beneficios del plan contratado",
+      "estado": "activo"
+    },
+    {
+      "id": "aa3",
+      "trigger": "aa3",
+      "categoria": "objecion",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pregunta si hay contrato o plazo forzoso",
+      "tipo": "mensaje",
+      "texto": "No, es un plan de renta mensual\n\nSin embargo, no contamos contratos de permanencia, por lo que te ofrecemos total flexibilidad a la hora de contratar con nosotros.",
+      "estado": "activo"
+    },
+    {
+      "id": "pp1",
+      "trigger": "pp1",
+      "categoria": "objecion",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pregunta si hay plazos forzosos",
+      "tipo": "mensaje",
+      "texto": "No, nuestros planes no cuentan con plazos forzosos",
+      "estado": "activo"
+    },
+    {
+      "id": "pp2",
+      "trigger": "pp2",
+      "categoria": "objecion",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente quiere usar la línea en otro dispositivo (no celular)",
+      "tipo": "mensaje",
+      "texto": "Nuestras lineas son para celulares, si quiere utilizarla en otro dispositivo, no podemos asegurarle el correcto funcionamiento",
+      "estado": "activo"
+    },
+    {
+      "id": "cb1",
+      "trigger": "cb1",
+      "categoria": "objecion",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pregunta por cobertura",
+      "tipo": "mensaje",
+      "texto": "No se preocupe, contamos con cobertura extendida para que puedas aprovechar de todos los beneficios a donde quiera que vayas",
+      "estado": "activo"
+    },
+    {
+      "id": "pp9",
+      "trigger": "pp9",
+      "categoria": "registro_activacion",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pregunta por qué debe registrar su línea",
+      "tipo": "mensaje",
+      "texto": "Disculpe, para activar tu linea, por disposicion oficial del gobierno para todas las compañias, es necesario que registres tu linea",
+      "estado": "activo"
+    },
+    {
+      "id": "w2",
+      "trigger": "w2",
+      "categoria": "registro_activacion",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pregunta si debe registrar su línea de nuevo",
+      "tipo": "mensaje",
+      "texto": "Si, debe hacer el registro nuevamente cuando active su linea Movistar",
+      "estado": "activo"
+    },
+    {
+      "id": "w6",
+      "trigger": "w6",
+      "categoria": "registro_activacion",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pregunta si debe registrar su línea de nuevo (variante)",
+      "tipo": "mensaje",
+      "texto": "En ese caso, debe hacer el registro nuevamente cuando active su linea Movistar",
+      "variante_de": "w2",
+      "estado": "activo"
+    },
+    {
+      "id": "w1",
+      "trigger": "w1",
+      "categoria": "registro_activacion",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente espera un mensaje o código: le llegará durante el día",
+      "tipo": "mensaje",
+      "texto": "No se preocupe, le llegará a lo largo del dia",
+      "estado": "activo"
+    },
+    {
+      "id": "w5",
+      "trigger": "w5",
+      "categoria": "registro_activacion",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Invitar a escribir por este canal para recibir asistencia",
+      "tipo": "mensaje",
+      "texto": "Puede comunicarse por este canal para que le brindemos asistencia",
+      "estado": "activo"
+    },
+    {
+      "id": "dpr",
+      "trigger": "dpr",
+      "categoria": "fuera_de_alcance",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pide algo que no se hace por este canal",
+      "tipo": "mensaje",
+      "texto": "Disculpe, por este canal solo realizamos cambios de compañía, adiciones a cuentas Movistar y líneas nuevas",
+      "estado": "activo"
+    },
+    {
+      "id": "ch1",
+      "trigger": "ch1",
+      "categoria": "fuera_de_alcance",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pide llamada o atención no escrita",
+      "tipo": "mensaje",
+      "texto": "Disculpe, la comunicacion por este canal es exclusivamente por chat",
+      "estado": "activo"
+    },
+    {
+      "id": "ch2",
+      "trigger": "ch2",
+      "categoria": "fuera_de_alcance",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Ofrecer continuar por mensajes",
+      "tipo": "mensaje",
+      "texto": "Podemos continuar por medio de mensajes si quieres\n",
+      "estado": "activo"
+    },
+    {
+      "id": "atc1",
+      "trigger": "atc1",
+      "categoria": "fuera_de_alcance",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente reclama por un proceso hecho en otro canal",
+      "tipo": "mensaje",
+      "texto": "Disculpe, como el proceso no se realizó a través de este canal, no contamos con información sobre su gestión.\nPara tener una mejor atención puedes comunicarte con atención al cliente:\n\n✨Canal de Atención al Cliente de Whatsapp mediante el siguiente enlace: \nhttps://api.whatsapp.com/send?phone=5215616404000&text=Hola\n✨Marcando *611 (Clientes Movistar)\n✨Marcando al 800 888 8366 (NO clientes de Movistar).\n✨Busca tu centro de atención más cercano: https://www.movistar.com.mx/atencion-al-cliente/informacion/centros-de-atencion-a-clientes",
+      "estado": "activo"
+    },
+    {
+      "id": "ppp4",
+      "trigger": "ppp4",
+      "categoria": "fuera_de_alcance",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente molesto por una portabilidad hecha en otro canal",
+      "tipo": "mensaje",
+      "texto": "Entiendo tu frustración y lamento los inconvenientes que has tenido con la portabilidad y la pérdida de tu línea. Dado que realizo su portabilidad por otro canal, no puedo ayudarle por este medio.\n\nPara soluciones específicas como recuperar tu número y continuar con la portabilidad, puedes comunicarte con atencion al cliente:",
+      "estado": "activo"
+    },
+    {
+      "id": "d1",
+      "trigger": "d1",
+      "categoria": "fuera_de_alcance",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Preguntar por qué canal hizo su proceso",
+      "tipo": "mensaje",
+      "texto": "Disculpe, ¿por cual canal realizo su proceso?",
+      "estado": "activo"
+    },
+    {
+      "id": "c1",
+      "trigger": "c1",
+      "categoria": "cierre_conversacion",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente decide no continuar: dejar la puerta abierta",
+      "tipo": "mensaje",
+      "texto": "Comprendo, estamos a su disposicion por este canal por si desea realizar un cambio de compañia☺️",
+      "estado": "activo"
+    },
+    {
+      "id": "c2",
+      "trigger": "c2",
+      "categoria": "cierre_conversacion",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente decide no continuar: invitar a retomar",
+      "tipo": "mensaje",
+      "texto": "Comprendo, no hay problema, estamos a su disposicion por este canal para retomar el proceso",
+      "estado": "activo"
+    },
+    {
+      "id": "c3",
+      "trigger": "c3",
+      "categoria": "cierre_conversacion",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Despedida amable",
+      "tipo": "mensaje",
+      "texto": "Gracias por comunicarte con Movistar. \nQuedamos a tu disposición. 💙",
+      "estado": "activo"
+    },
+    {
+      "id": "c4",
+      "trigger": "c4",
+      "categoria": "cierre_conversacion",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Despedida amable tras aceptar la decisión del cliente",
+      "tipo": "mensaje",
+      "texto": "Comprendo, Gracias por comunicarte con Movistar. Quedamos a tu disposición. 💙",
+      "variante_de": "c3",
+      "estado": "activo"
+    },
+    {
+      "id": "nbm",
+      "trigger": "nbm",
+      "categoria": "nota_interna",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Etiqueta interna: el cliente no da motivo",
+      "tipo": "nota_interna",
+      "texto": "No brinda motivo",
+      "estado": "activo",
+      "revisar": "No parece un mensaje para el cliente: parece una etiqueta o nota interna."
+    },
+    {
+      "id": "esra",
+      "trigger": "esra",
+      "categoria": "nota_interna",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Etiqueta interna: en espera",
+      "tipo": "nota_interna",
+      "texto": "en espera",
+      "estado": "activo",
+      "revisar": "No parece un mensaje para el cliente: parece una etiqueta o nota interna."
+    }
+  ]
+}
