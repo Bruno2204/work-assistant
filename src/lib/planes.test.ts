@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  agregarPlanesFaltantes,
+  detectarPlanes,
   duplicarPlan,
   esPlan,
   exportarPlanesJSON,
   fusionarPlanes,
   idUnico,
+  nombreVisiblePlan,
   parsearImportacion,
   slugDeNombre,
 } from './planes';
@@ -15,8 +18,8 @@ const AHORA = '2026-11-23T10:00:00.000Z';
 describe('planes iniciales (SPEC §8.3)', () => {
   const planes = crearPlanesIniciales(AHORA);
 
-  it('carga los seis planes con ids únicos', () => {
-    expect(planes).toHaveLength(6);
+  it('carga los seis planes pospago y las tres recargas con ids únicos', () => {
+    expect(planes).toHaveLength(9);
     expect(planes.map((plan) => plan.id)).toEqual([
       'pro-11',
       'pro-13',
@@ -24,7 +27,22 @@ describe('planes iniciales (SPEC §8.3)', () => {
       'pro-20',
       'pro-30',
       'pro-ilimitado',
+      'recarga-100-porta',
+      'recarga-200-porta',
+      'recarga-100-esim',
     ]);
+  });
+
+  it('marca cada oferta con su producto y conserva el texto de la recarga', () => {
+    const recarga100 = planes.find((plan) => plan.id === 'recarga-100-porta')!;
+    const recarga200 = planes.find((plan) => plan.id === 'recarga-200-porta')!;
+    const recargaEsim = planes.find((plan) => plan.id === 'recarga-100-esim')!;
+
+    expect(recarga100.tipo).toBe('prepago_porta');
+    expect(recarga100.textoCliente).toContain('30 GB para navegar por 30 días');
+    expect(recarga200.textoCliente).toContain('120 GB para navegar por 30 días');
+    expect(recargaEsim.tipo).toBe('prepago_nueva_esim');
+    expect(recargaEsim.textoCliente).toContain('16 GB para navegar por 28 días');
   });
 
   it('los deja activos y con fecha ISO', () => {
@@ -106,6 +124,57 @@ describe('duplicarPlan', () => {
   });
 });
 
+describe('nombreVisiblePlan', () => {
+  it('quita PLAN y cambia PRO por Pro, sin tocar ILIMITADO', () => {
+    expect(nombreVisiblePlan('PLAN PRO 13 ILIMITADO')).toBe('Pro 13 ILIMITADO');
+    expect(nombreVisiblePlan('Plan PRO 11')).toBe('Pro 11');
+    expect(nombreVisiblePlan('PLAN PRO ILIMITADO')).toBe('Pro ILIMITADO');
+  });
+
+  it('deja igual las recargas', () => {
+    expect(nombreVisiblePlan('Recarga $100 (portabilidad prepago)')).toBe(
+      'Recarga $100 (portabilidad prepago)',
+    );
+  });
+});
+
+describe('detectarPlanes', () => {
+  const planes = crearPlanesIniciales(AHORA);
+
+  it('detecta "Pro 30" y variantes sin espacio', () => {
+    expect(detectarPlanes('Quiero el Pro 30', planes).map((p) => p.id)).toEqual([
+      'pro-30',
+    ]);
+    expect(detectarPlanes('me interesa pro30', planes).map((p) => p.id)).toEqual([
+      'pro-30',
+    ]);
+    expect(
+      detectarPlanes('el PLAN PRO 20 de $155', planes).map((p) => p.id),
+    ).toEqual(['pro-20']);
+  });
+
+  it('detecta PRO 13 ILIMITADO aunque digan solo Pro 13', () => {
+    expect(detectarPlanes('me ofrecieron el pro 13', planes).map((p) => p.id)).toEqual([
+      'pro-13',
+    ]);
+    expect(
+      detectarPlanes('quiero el pro 13 ilimitado', planes).map((p) => p.id),
+    ).toEqual(['pro-13']);
+  });
+
+  it('detecta PRO ILIMITADO', () => {
+    expect(detectarPlanes('pro ilimitado', planes).map((p) => p.id)).toEqual([
+      'pro-ilimitado',
+    ]);
+  });
+
+  it('no confunde precios ni números sueltos con un plan', () => {
+    expect(detectarPlanes('pro 300', planes)).toEqual([]);
+    expect(detectarPlanes('el plan de 30 días', planes)).toEqual([]);
+    expect(detectarPlanes('cuesta $155 al mes', planes)).toEqual([]);
+  });
+});
+
 describe('fusionarPlanes', () => {
   const existentes = crearPlanesIniciales(AHORA);
 
@@ -115,9 +184,36 @@ describe('fusionarPlanes', () => {
 
     const fusionados = fusionarPlanes(existentes, [importado, nuevo]);
 
-    expect(fusionados).toHaveLength(7);
+    expect(fusionados).toHaveLength(10);
     expect(fusionados[1]!.nombre).toBe('Nombre nuevo');
     expect(fusionados.at(-1)!.id).toBe('pro-50');
+  });
+});
+
+describe('agregarPlanesFaltantes', () => {
+  const semillas = crearPlanesIniciales(AHORA);
+
+  it('agrega las recargas nuevas a un storage sembrado solo con pospago', () => {
+    const soloPospago = semillas.slice(0, 6);
+
+    const resultado = agregarPlanesFaltantes(soloPospago, semillas);
+
+    expect(resultado).toHaveLength(9);
+    expect(resultado.map((plan) => plan.id)).toContain('recarga-100-esim');
+    expect(resultado.slice(0, 6)).toEqual(soloPospago);
+  });
+
+  it('no pisa las ofertas que el agente ya editó', () => {
+    const editado = { ...semillas[0]!, nombre: 'Mi Pro 11', precioPrimerMes: '$99' };
+
+    const resultado = agregarPlanesFaltantes([editado], semillas);
+
+    expect(resultado[0]).toEqual(editado);
+    expect(resultado).toHaveLength(9);
+  });
+
+  it('devuelve el mismo arreglo si no falta nada', () => {
+    expect(agregarPlanesFaltantes(semillas, semillas)).toBe(semillas);
   });
 });
 

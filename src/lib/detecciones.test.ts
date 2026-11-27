@@ -24,6 +24,97 @@ describe('detectarDatos', () => {
     expect(detecciones.filter((d) => d.tipo === 'curp')).toHaveLength(2);
   });
 
+  it('detecta el nombre completo del bloque de CURP', () => {
+    const detecciones = detectarDatos(`CURP: AOGN990212MMCRRN08
+Nombre(s): NANCY PAOLA
+Primer apellido: ARROYO
+Segundo apellido: GUERRERO
+Fecha de nacimiento: 12/02/1999
+Nacionalidad: MEXICO`);
+
+    expect(detecciones).toContainEqual(
+      expect.objectContaining({
+        tipo: 'curp',
+        valor: 'AOGN990212MMCRRN08',
+        contextual: false,
+      }),
+    );
+    expect(detecciones).toContainEqual({
+      tipo: 'nombre',
+      valor: 'NANCY PAOLA ARROYO GUERRERO',
+      contextual: false,
+    });
+    expect(detecciones).toContainEqual({
+      tipo: 'nacionalidad',
+      valor: 'MEXICO',
+      contextual: false,
+    });
+    expect(detecciones).toContainEqual({
+      tipo: 'fechaNacimiento',
+      valor: '12/02/1999',
+      contextual: false,
+    });
+  });
+
+  it('adjunta el bloque completo a la CURP para confirmarlo de una vez', () => {
+    const [curp] = detectarDatos(`CURP: AOGN990212MMCRRN08
+Nombre(s): NANCY PAOLA
+Primer apellido: ARROYO
+Segundo apellido: GUERRERO
+Fecha de nacimiento: 12/02/1999
+Nacionalidad: MEXICO`);
+
+    expect(curp).toMatchObject({
+      tipo: 'curp',
+      valor: 'AOGN990212MMCRRN08',
+      bloqueCurp: {
+        curp: 'AOGN990212MMCRRN08',
+        nombreCompleto: 'NANCY PAOLA ARROYO GUERRERO',
+        fechaNacimiento: '12/02/1999',
+        nacionalidad: 'MEXICO',
+      },
+    });
+  });
+
+  it('detecta “recarga”, “recargas” o “prepago” como prepago', () => {
+    expect(detectarDatos('quiero hacer una recarga')).toContainEqual({
+      tipo: 'prepago',
+      valor: 'prepago',
+      contextual: false,
+    });
+    expect(detectarDatos('tengo recargas')).toContainEqual({
+      tipo: 'prepago',
+      valor: 'prepago',
+      contextual: false,
+    });
+    expect(detectarDatos('una línea nueva prepago con eSIM')).toContainEqual({
+      tipo: 'prepago',
+      valor: 'prepago',
+      contextual: false,
+    });
+  });
+
+  it('detecta pistas de línea nueva, eSIM y CAC', () => {
+    expect(
+      detectarDatos('quiero una línea nueva').some(
+        (deteccion) => deteccion.tipo === 'linea_nueva',
+      ),
+    ).toBe(true);
+    expect(
+      detectarDatos('mi equipo es eSIM').some(
+        (deteccion) => deteccion.tipo === 'esim',
+      ),
+    ).toBe(true);
+    expect(
+      detectarDatos('quiero recoger en un centro de atención').some(
+        (deteccion) => deteccion.tipo === 'cac',
+      ),
+    ).toBe(true);
+    expect(
+      detectarDatos('SIM física').some((deteccion) => deteccion.tipo === 'cac'),
+    ).toBe(true);
+  });
+
   it('detecta correos y varios a la vez', () => {
     const detecciones = detectarDatos('escribime a juan@example.com o a ana@test.mx');
 
@@ -38,9 +129,12 @@ describe('detectarDatos', () => {
       { tipo: 'cp', valor: '06700', contextual: false },
     ]);
     expect(detectarDatos('mi cp es 06700')).toEqual([]);
-    expect(detectarDatos('mi cp es 06700', { pasoActual: 'n_ofrece_cac' })).toEqual([
-      { tipo: 'cp', valor: '06700', contextual: true },
-    ]);
+    expect(
+      detectarDatos('mi cp es 06700', { pasoActual: 'n_cac_entrega' }),
+    ).toEqual([{ tipo: 'cp', valor: '06700', contextual: true }]);
+    expect(
+      detectarDatos('mi cp es 06700', { pasoActual: 's_datos_personales' }),
+    ).toEqual([{ tipo: 'cp', valor: '06700', contextual: true }]);
   });
 
   it('toma cualquier DN de 10 dígitos y lo marca contextual fuera de portabilidad', () => {
@@ -61,18 +155,85 @@ describe('detectarDatos', () => {
     ]);
   });
 
-  it('detecta NIP etiquetado, pero no 4 dígitos sueltos fuera del paso', () => {
+  it('detecta NIP etiquetado y también 4 dígitos sueltos (contextual fuera de p_nip)', () => {
     expect(detectarDatos('NIP: 1234')).toEqual([
       { tipo: 'nip', valor: '1234', contextual: true },
     ]);
-    expect(detectarDatos('1234')).toEqual([]);
+    expect(detectarDatos('NIP ES 9357')).toEqual([
+      { tipo: 'nip', valor: '9357', contextual: true },
+    ]);
+    expect(detectarDatos('1234')).toEqual([
+      { tipo: 'nip', valor: '1234', contextual: true },
+    ]);
     expect(detectarDatos('será en 2026')).toEqual([]);
+  });
+
+  it('para el NIP suelto exige exactamente 4 dígitos, ni más ni menos', () => {
+    expect(detectarDatos('9357', { pasoActual: 'p_linea_activa' })).toEqual([
+      { tipo: 'nip', valor: '9357', contextual: true },
+    ]);
+    expect(detectarDatos('935').some((d) => d.tipo === 'nip')).toBe(false);
+    expect(detectarDatos('93570').some((d) => d.tipo === 'nip')).toBe(false);
+    expect(detectarDatos('9357 hoy').some((d) => d.tipo === 'nip')).toBe(false);
+    expect(
+      detectarDatos('9357.', { pasoActual: 'p_nip' }).some((d) => d.tipo === 'nip'),
+    ).toBe(false);
+  });
+
+  it('detecta "NIP ES 9357 VIGENTE AL 30-11-26" fuera del paso p_nip', () => {
+    expect(detectarDatos('NIP ES 9357 VIGENTE AL 30-11-26')).toEqual([
+      {
+        tipo: 'nip',
+        valor: '9357',
+        vigencia: '30-11-26',
+        contextual: true,
+      },
+    ]);
+  });
+
+  it('detecta el NIP aunque venga en varias líneas', () => {
+    expect(detectarDatos('NIP\n9357\nVIGENTE AL 30-11-26')).toEqual([
+      {
+        tipo: 'nip',
+        valor: '9357',
+        vigencia: '30-11-26',
+        contextual: true,
+      },
+    ]);
   });
 
   it('en p_nip toma los 4 dígitos sueltos', () => {
     expect(detectarDatos('1234', { pasoActual: 'p_nip' })).toEqual([
       { tipo: 'nip', valor: '1234', contextual: false },
     ]);
+  });
+
+  it('detecta el NIP cuando el cliente pega DN, NIP y correo en un mismo mensaje', () => {
+    const detecciones = detectarDatos(
+      '6586974245\n8491\nvpandocordona@gmail.com',
+    );
+
+    expect(detecciones).toContainEqual({
+      tipo: 'nip',
+      valor: '8491',
+      contextual: true,
+    });
+  });
+
+  it('con p_nip toma el NIP en su propia línea de un mensaje con varios datos', () => {
+    const detecciones = detectarDatos('6586974245\n8491', {
+      pasoActual: 'p_nip',
+    });
+
+    expect(detecciones).toContainEqual({
+      tipo: 'nip',
+      valor: '8491',
+      contextual: false,
+    });
+  });
+
+  it('no toma como NIP un año suelto en una línea sin otros datos', () => {
+    expect(detectarDatos('la entrega queda\n2026')).toEqual([]);
   });
 
   it('detecta el código SMS con vigencia y no lo repite como NIP', () => {
@@ -92,11 +253,36 @@ describe('detectarDatos', () => {
         contextual: false,
       },
     ]);
+    expect(detectarDatos('6904 vigente al 28-11-26')).toEqual([
+      {
+        tipo: 'codigo',
+        valor: '6904',
+        vigencia: '28-11-26',
+        contextual: false,
+      },
+    ]);
   });
 });
 
 describe('detectarEnMensajes', () => {
-  it('ignora los mensajes salientes y deduplica', () => {
+  it('toma DN y correo de los mensajes del agente, pero no CURP ni NIP', () => {
+    const mensajes: MensajeChat[] = [
+      {
+        id: '1',
+        direccion: 'saliente',
+        autor: 'agente',
+        texto:
+          'Te paso el correo juan@example.com y la línea 5512345678. CURP GODE561231HDFRRT09 NIP 1234',
+      },
+    ];
+
+    expect(detectarEnMensajes(mensajes)).toEqual([
+      { tipo: 'correo', valor: 'juan@example.com', contextual: false },
+      { tipo: 'dn', valor: '5512345678', contextual: true },
+    ]);
+  });
+
+  it('deduplica lo que repite el cliente y el agente', () => {
     const mensajes: MensajeChat[] = [
       entrante(`mi curp ${CURP}`),
       { id: '2', direccion: 'saliente', autor: 'agente', texto: 'juan@example.com' },
@@ -108,5 +294,109 @@ describe('detectarEnMensajes', () => {
 
     expect(detecciones.map((d) => d.tipo)).toEqual(['correo', 'curp']);
     expect(detecciones).toHaveLength(2);
+  });
+
+  it('junta el NIP suelto con la vigencia que llega en otro mensaje', () => {
+    const mensajes: MensajeChat[] = [
+      entrante('7273'),
+      {
+        id: '2',
+        direccion: 'saliente',
+        autor: 'agente',
+        texto: '¿Me brinda la fecha de vigencia?',
+      },
+      entrante('Es vigente 30-11-26'),
+    ];
+
+    expect(detectarEnMensajes(mensajes)).toEqual([
+      {
+        tipo: 'nip',
+        valor: '7273',
+        vigencia: '30-11-26',
+        contextual: true,
+      },
+    ]);
+  });
+
+  it('detecta el NIP del mensaje real "NIP ES 9357 VIGENTE AL 30-11-26"', () => {
+    const mensajes: MensajeChat[] = [
+      entrante('NIP ES 9357 VIGENTE AL 30-11-26'),
+    ];
+
+    expect(detectarEnMensajes(mensajes)).toEqual([
+      {
+        tipo: 'nip',
+        valor: '9357',
+        vigencia: '30-11-26',
+        contextual: true,
+      },
+    ]);
+  });
+
+  it('en p_nip el NIP suelto no es contextual', () => {
+    const mensajes: MensajeChat[] = [entrante('7273')];
+
+    expect(detectarEnMensajes(mensajes, 'p_nip')).toEqual([
+      { tipo: 'nip', valor: '7273', contextual: false },
+    ]);
+  });
+
+  it('toma el DN de la pregunta del agente cuando confirma la línea a portar', () => {
+    const mensajes: MensajeChat[] = [
+      {
+        id: '1',
+        direccion: 'saliente',
+        autor: 'agente',
+        texto: 'Quieres portar la línea 2227103027 ¿Correcto?',
+      },
+    ];
+
+    expect(detectarEnMensajes(mensajes, 'p_linea_activa')).toEqual([
+      { tipo: 'dn', valor: '2227103027', contextual: false },
+    ]);
+  });
+
+  it('toma cualquier número de 10 dígitos que escriba el agente', () => {
+    const mensajes: MensajeChat[] = [
+      {
+        id: '1',
+        direccion: 'saliente',
+        autor: 'agente',
+        texto: 'Si necesitas ayuda, marca al 5512345678.',
+      },
+    ];
+
+    expect(detectarEnMensajes(mensajes, 'p_linea_activa')).toEqual([
+      { tipo: 'dn', valor: '5512345678', contextual: false },
+    ]);
+  });
+
+  it('toma las pistas de producto y modalidad de los mensajes del agente', () => {
+    const mensajes: MensajeChat[] = [
+      entrante('Sí'),
+      {
+        id: '2',
+        direccion: 'saliente',
+        autor: 'agente',
+        texto: 'Podemos gestionar una línea nueva prepago con eSIM',
+      },
+    ];
+
+    const detecciones = detectarEnMensajes(mensajes);
+
+    expect(detecciones.map((d) => d.tipo)).toEqual([
+      'prepago',
+      'linea_nueva',
+      'esim',
+    ]);
+  });
+
+  it('deja primero las pistas del mensaje más nuevo', () => {
+    const mensajes: MensajeChat[] = [
+      { id: '1', direccion: 'saliente', autor: 'agente', texto: 'SIM física' },
+      { id: '2', direccion: 'saliente', autor: 'agente', texto: 'prepago con eSIM' },
+    ];
+
+    expect(detectarEnMensajes(mensajes).map((d) => d.tipo)).toEqual(['prepago', 'esim', 'cac']);
   });
 });

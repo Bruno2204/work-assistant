@@ -1,10 +1,12 @@
 import { defineBackground } from 'wxt/utils/define-background';
 import { browser } from 'wxt/browser';
 import { cargarAjustes } from '@/lib/ajustes';
-import { cargarPlanes } from '@/lib/almacenamiento';
+import { cargarPlanes, cargarReglas } from '@/lib/almacenamiento';
+import { esResultadoCp, esUrlCac, URL_CAC, type ResultadoCp } from '@/lib/cac';
 import { enmascarar } from '@/lib/enmascarar';
 import { cargarFaqs, faqsParaPrompt } from '@/lib/faqs';
-import { PASO_INICIAL } from '@/lib/flujo';
+import { siguienteDiaEntrega } from '@/lib/fechaEntrega';
+import { PASO_INICIAL, type Producto } from '@/lib/flujo';
 import type { ResultadoCurp, ResultadoRecarga } from '@/lib/gobmx';
 import { crearProveedorDesdeAjustes } from '@/lib/llm/crear';
 import { pedirSugerencia, type ResultadoSugerencia } from '@/lib/llm/sugerencia';
@@ -13,14 +15,22 @@ import {
   esEstadoRespondio,
   esMensajeContent,
   esMensajePanel,
+  esResultadoCampoProducto,
   esResultadoCurp,
   esResultadoInsercion,
   type EstadoPanel,
   type ResultadoResumen,
 } from '@/lib/protocolo';
+import { reglasParaPrompt } from '@/lib/reglas';
 import { construirPromptResumen, limitarResumen } from '@/lib/resumen';
-import type { EstadoRespondio, MensajeChat, ResultadoInsercion } from '@/lib/respondio';
-import type { DatosCapturados } from '@/lib/types';
+import type {
+  EstadoRespondio,
+  MensajeChat,
+  ResultadoCampoProducto,
+  ResultadoInsercion,
+} from '@/lib/respondio';
+import { ETIQUETAS_IDENTIFICACION } from '@/lib/identificacion';
+import type { DatosCapturados, Plan } from '@/lib/types';
 
 const URL_RESPONDIO = 'https://app.respond.io/';
 const CLAVE_HISTORIAL = 'respondio:historialPestanas:v1';
@@ -67,13 +77,20 @@ export default defineBackground(() => {
       return true;
     }
 
-    if (mensaje.tipo === 'panel:enfocarPestana') {
-      void enfocarPestanaRespondio().then((enfocada) => responder(enfocada));
+    if (mensaje.tipo === 'panel:escribirProducto') {
+      void escribirProductoEnPestanaRespondio(mensaje.texto).then((resultado) =>
+        responder(resultado),
+      );
       return true;
     }
 
     if (mensaje.tipo === 'panel:consultarCurp') {
       void consultarCurpEnGobmx(mensaje.curp).then((resultado) => responder(resultado));
+      return true;
+    }
+
+    if (mensaje.tipo === 'panel:consultarCp') {
+      void consultarCpEnCac(mensaje.cp).then((resultado) => responder(resultado));
       return true;
     }
 
@@ -95,6 +112,8 @@ export default defineBackground(() => {
         mensaje.pasoActual,
         mensaje.datosCapturados,
         mensaje.fichaCliente,
+        mensaje.producto,
+        mensaje.instruccion,
       ).then((resultado) => responder(resultado));
       return true;
     }
@@ -279,21 +298,6 @@ async function pedirEstadoAlContenido(tabId: number): Promise<EstadoRespondio | 
   }
 }
 
-async function enfocarPestanaRespondio(): Promise<boolean> {
-  const { tabId } = await resolverPestanaRespondio();
-  if (tabId === null) return false;
-
-  try {
-    const pestana = await browser.tabs.update(tabId, { active: true });
-    if (pestana?.windowId !== undefined) {
-      await browser.windows.update(pestana.windowId, { focused: true });
-    }
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 async function insertarEnPestanaRespondio(texto: string): Promise<ResultadoInsercion> {
   const { tabId } = await resolverPestanaRespondio();
 
@@ -317,6 +321,54 @@ async function insertarEnPestanaRespondio(texto: string): Promise<ResultadoInser
   }
 }
 
+async function escribirProductoEnPestanaRespondio(
+  texto: string,
+): Promise<ResultadoCampoProducto> {
+  const { tabId } = await resolverPestanaRespondio();
+
+  if (tabId === null) {
+    return { ok: false, motivo: 'No hay ninguna pestaña de Respond.io abierta.' };
+  }
+
+  try {
+    const respuesta = await browser.tabs.sendMessage(tabId, {
+      tipo: 'content:escribirProducto',
+      texto,
+    });
+    return esResultadoCampoProducto(respuesta)
+      ? respuesta
+      : { ok: false, motivo: 'Respuesta inesperada de la página de Respond.io.' };
+  } catch {
+    return {
+      ok: false,
+      motivo:
+        'No se pudo conectar con Respond.io. Recargá la pestaña e intentá de nuevo.',
+    };
+  }
+}
+
+function ofertasParaProducto(
+  planes: Plan[],
+  producto?: Producto | null,
+): Plan[] {
+  if (!producto) return planes;
+
+  if (producto === 'pospago') {
+    return planes.filter((plan) => (plan.tipo ?? 'pospago') === 'pospago');
+  }
+
+  if (producto === 'prepago_porta') {
+    return planes.filter((plan) => {
+      const tipo = plan.tipo ?? 'pospago';
+      return tipo === 'prepago_porta' || tipo === 'prepago_nueva_esim';
+    });
+  }
+
+  return planes.filter(
+    (plan) => (plan.tipo ?? 'pospago') === 'prepago_nueva_esim',
+  );
+}
+
 function formatearCapturados(capturados: DatosCapturados | undefined): string {
   if (!capturados) return 'Ninguno.';
 
@@ -328,7 +380,16 @@ function formatearCapturados(capturados: DatosCapturados | undefined): string {
     ['dnContacto', 'DN de contacto'],
     ['contactoAdicional', 'Contacto adicional'],
     ['nombreTitular', 'Nombre del titular'],
+    ['nacionalidad', 'Nacionalidad'],
+    ['fechaNacimiento', 'Fecha de nacimiento'],
     ['planElegido', 'Plan elegido'],
+    ['productoTexto', 'Producto (Respond.io)'],
+    ['calle', 'Calle'],
+    ['numeroExterior', 'Número exterior'],
+    ['numeroInterior', 'Número interior'],
+    ['colonia', 'Colonia'],
+    ['cac', 'CAC'],
+    ['fechaEntrega', 'Fecha de entrega (FVC)'],
   ];
 
   const lineas = etiquetas
@@ -337,6 +398,16 @@ function formatearCapturados(capturados: DatosCapturados | undefined): string {
       return valor ? `${etiqueta}: ${valor}` : null;
     })
     .filter((linea): linea is string => Boolean(linea));
+
+  if (capturados.titularDistinto) {
+    lineas.push('Titular distinto / tutor: sí');
+  }
+
+  if (capturados.identificacion) {
+    lineas.push(
+      `Identificación: ${ETIQUETAS_IDENTIFICACION[capturados.identificacion]}`,
+    );
+  }
 
   return lineas.length > 0 ? lineas.join('\n') : 'Ninguno.';
 }
@@ -348,6 +419,8 @@ async function generarSugerencia(
   pasoActual?: string,
   datosCapturados?: DatosCapturados,
   fichaCliente?: string,
+  producto?: Producto | null,
+  instruccion?: string,
 ): Promise<ResultadoSugerencia> {
   if (mensajes.length === 0) {
     return { ok: false, motivo: 'No hay mensajes recientes para sugerir una respuesta.' };
@@ -355,27 +428,36 @@ async function generarSugerencia(
 
   const ajustes = await cargarAjustes();
 
-  const planes = (await cargarPlanes()).filter((plan) => plan.activo);
+  const planes = ofertasParaProducto(
+    (await cargarPlanes()).filter((plan) => plan.activo),
+    producto,
+  );
   if (planes.length === 0) {
     return {
       ok: false,
-      motivo: 'No hay planes activos. Activá alguno en Planes antes de sugerir.',
+      motivo:
+        'No hay ofertas activas para este producto. Activá alguna en Planes antes de sugerir.',
     };
   }
 
   const faqs = await cargarFaqs();
+  const reglas = await cargarReglas();
 
   const creado = crearProveedorDesdeAjustes(ajustes, sesion);
   if (!creado.ok) return { ok: false, motivo: creado.motivo };
 
   const { sistema, mensajeUsuario } = construirPrompt({
     pasoActual: pasoActual ?? PASO_INICIAL,
+    producto,
     planes,
     conversacion: mensajes,
     enviarDatosPersonales: ajustes.enviarDatosPersonales,
     datosCapturados: formatearCapturados(datosCapturados),
     fichaCliente,
     faq: faqsParaPrompt(faqs),
+    reglas: reglasParaPrompt(reglas),
+    instruccion,
+    cuandoEntrega: siguienteDiaEntrega().cuandoEntrega,
   });
 
   // Se manda como máximo cada 120 ms para no saturar el panel.
@@ -439,8 +521,10 @@ async function generarResumenPerfil(solicitud: {
   }
 }
 
-function esperar(ms: number): Promise<void> {  return new Promise((resolver) => {
-    window.setTimeout(resolver, ms);
+function esperar(ms: number): Promise<void> {
+  return new Promise((resolver) => {
+    // El service worker no tiene `window`; `setTimeout` sí existe en globalThis.
+    setTimeout(resolver, ms);
   });
 }
 
@@ -529,6 +613,72 @@ async function consultarCurpEnGobmx(curp: string): Promise<ResultadoCurp> {  con
         'Se abrió gob.mx, pero no se pudo conectar con la página. Recargala e intentá de nuevo.',
     }
   );
+}
+
+/** Abre o reutiliza la tienda Movistar y pide al content script que busque los CACs. */
+async function consultarCpEnCac(cp: string): Promise<ResultadoCp> {
+  const pestanas = await browser.tabs.query({});
+  const existente = pestanas.find(
+    (pestana) => esUrlCac(pestana.url) && pestana.id !== undefined,
+  );
+
+  let tabId: number;
+
+  try {
+    if (existente?.id !== undefined) {
+      tabId = existente.id;
+      await browser.tabs.update(tabId, { active: true });
+      if (existente.windowId !== undefined) {
+        await browser.windows.update(existente.windowId, { focused: true });
+      }
+    } else {
+      const creada = await browser.tabs.create({ url: URL_CAC, active: true });
+      if (creada.id === undefined) {
+        return { ok: false, motivo: 'No se pudo abrir la página de CACs.' };
+      }
+      tabId = creada.id;
+    }
+  } catch {
+    return { ok: false, motivo: 'No se pudo abrir la página de CACs.' };
+  }
+
+  const mensaje = { tipo: 'cac:rellenar' as const, cp };
+  let resultado = await pedirRellenoCp(tabId, mensaje, existente ? 8 : 24);
+
+  if (!resultado && existente) {
+    try {
+      await browser.tabs.reload(tabId);
+    } catch {
+      // Se informa el error de conexión igual.
+    }
+    resultado = await pedirRellenoCp(tabId, mensaje, 24);
+  }
+
+  return (
+    resultado ?? {
+      ok: false,
+      motivo:
+        'Se abrió la tienda Movistar, pero no se pudo conectar con la página. Recargala e intentá de nuevo.',
+    }
+  );
+}
+
+async function pedirRellenoCp(
+  tabId: number,
+  mensaje: { tipo: 'cac:rellenar'; cp: string },
+  intentos: number,
+): Promise<ResultadoCp | null> {
+  for (let intento = 0; intento < intentos; intento += 1) {
+    try {
+      const respuesta = await browser.tabs.sendMessage(tabId, mensaje);
+      if (esResultadoCp(respuesta)) return respuesta;
+    } catch {
+      // Content script todavía no disponible.
+    }
+    await esperar(500);
+  }
+
+  return null;
 }
 
 async function pedirRelleno(

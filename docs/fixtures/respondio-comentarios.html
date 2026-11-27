@@ -1,0 +1,79 @@
+<!doctype html>
+<!--
+  Fixture sanitizado de Respond.io (24/11/2026).
+  Solo para referencia y tests de selectores. NO contiene datos reales.
+  Ver docs/respondio-dom.md.
+-->
+<html lang="es">
+  <body>
+    <div data-pw="messenger-thread">
+      <div data-pw="messages-thread-scroll">
+        <!-- Mensaje normal: tiene burbuja [is-incoming] -->
+        <div class="message--item" data-pw="incoming-message">
+          <div is-incoming="true" message-id="m-1" contact-id="123456">
+            <div class="dls:whitespace-pre-wrap">Hola, quiero el Plan Pro 13</div>
+          </div>
+        </div>
+
+        <!-- Comentario interno con bloque de CURP: usa <br>, no \n -->
+        <div class="message--item" data-pw="outgoing-message">
+          <div data-pw="comment-bubble">
+            <span>
+              <div class="dls:max-w-sm dls:p-4">
+                <div>
+                  CURP: GODE561231HDFRRT09<br>
+                  Nombre(s): JUAN<br>
+                  Primer apellido: PEREZ<br>
+                  Segundo apellido: GARCIA<br>
+                  Sexo: HOMBRE<br>
+                  Fecha de nacimiento: 31/12/1956<br>
+                  Nacionalidad: MEXICO<br>
+                  Entidad de nacimiento: MEXICO
+                </div>
+              </div>
+            </span>
+          </div>
+        </div>
+
+        <!-- Comentario con plantilla de línea -->
+        <div class="message--item" data-pw="outgoing-message">
+          <div data-pw="comment-bubble">
+            <span>
+              <div class="dls:max-w-sm dls:p-4">
+                <div>
+                  DN A PORTAR: 5512345678<br>
+                  NIP: 1234<br>
+                  CORREO: cliente@example.com<br>
+                  CP: 06700
+                </div>
+              </div>
+            </span>
+          </div>
+        </div>
+
+        <!-- Comentario de seguimiento -->
+        <div class="message--item" data-pw="outgoing-message">
+          <div data-pw="comment-bubble">
+            <span>
+              <div class="dls:max-w-sm dls:p-4">
+                <div>La nip esta vencida</div>
+              </div>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Compositor de mensajes (Quill) -->
+      <div data-cw="div-message-composer">
+        <div class="ql-editor" contenteditable="true"><p><br></p></div>
+      </div>
+      <button data-pendo="messages-message-composer-send" disabled>Enviar</button>
+
+      <!-- Compositor de comentarios (interno) -->
+      <div data-pw="comment-composer">
+        <div class="ql-editor" contenteditable="true"><p><br></p></div>
+      </div>
+      <button data-pendo="messages-comment-composer-send" disabled>Enviar comentario</button>
+    </div>
+  </body>
+</html>

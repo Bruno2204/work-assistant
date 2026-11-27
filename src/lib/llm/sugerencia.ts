@@ -18,6 +18,29 @@ export type ResultadoSugerencia =
   | { ok: true; sugerencia: SugerenciaLLM }
   | { ok: false; motivo: string };
 
+const EMOJIS = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{FE0F}\u{200D}]/gu;
+
+/** Quita emojis decorativos del borrador; el agente puede agregarlos a mano. */
+export function quitarEmojis(texto: string): string {
+  return texto
+    .replace(EMOJIS, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/\s+([,.;:!?])/g, '$1')
+    .trim();
+}
+
+function sinEmojis(sugerencia: SugerenciaLLM): SugerenciaLLM {
+  const reply = quitarEmojis(sugerencia.reply);
+
+  return {
+    ...sugerencia,
+    reply: reply || sugerencia.reply,
+    alternativas: sugerencia.alternativas
+      .map((alternativa) => quitarEmojis(alternativa))
+      .filter(Boolean),
+  };
+}
+
 function extraerJson(texto: string): string | null {
   const limpio = texto.trim();
 
@@ -74,7 +97,7 @@ export async function pedirSugerencia(
           : await proveedor.generar(peticion);
 
       const sugerencia = parsearSugerencia(texto);
-      if (sugerencia) return { ok: true, sugerencia };
+      if (sugerencia) return { ok: true, sugerencia: sinEmojis(sugerencia) };
 
       mensaje = `${mensajeUsuario}\n\nAVISO: la respuesta anterior no fue un JSON válido según el esquema pedido. Devolvé SOLO el objeto JSON, sin markdown ni texto adicional.`;
     }

@@ -11,6 +11,7 @@ export function crearPlanesIniciales(ahora: string = new Date().toISOString()): 
     {
       id: 'pro-11',
       nombre: 'Plan PRO 11',
+      tipo: 'pospago',
       precioPrimerMes: '$105 primer mes',
       precioDespues: '$209/mes',
       activo: true,
@@ -27,6 +28,7 @@ export function crearPlanesIniciales(ahora: string = new Date().toISOString()): 
     {
       id: 'pro-13',
       nombre: 'PLAN PRO 13 ILIMITADO',
+      tipo: 'pospago',
       precioPrimerMes: '$120 primer mes',
       precioDespues: '$239/mes',
       activo: true,
@@ -41,6 +43,7 @@ export function crearPlanesIniciales(ahora: string = new Date().toISOString()): 
     {
       id: 'pro-16',
       nombre: 'PLAN PRO 16',
+      tipo: 'pospago',
       precioPrimerMes: '$135 primer mes',
       precioDespues: '$269/mes',
       activo: true,
@@ -57,6 +60,7 @@ export function crearPlanesIniciales(ahora: string = new Date().toISOString()): 
     {
       id: 'pro-20',
       nombre: 'PLAN PRO 20',
+      tipo: 'pospago',
       precioPrimerMes: '$155/mes (2 meses)',
       precioDespues: '$309/mes',
       activo: true,
@@ -75,6 +79,7 @@ Además incluye: WhatsApp, Instagram, Facebook, Spotify y llamadas ilimitadas + 
     {
       id: 'pro-30',
       nombre: 'PLAN PRO 30',
+      tipo: 'pospago',
       precioPrimerMes: '$185/mes (2 meses)',
       precioDespues: '$369/mes',
       activo: true,
@@ -93,6 +98,7 @@ Además incluye: WhatsApp, Instagram, Facebook, Spotify, YouTube, TikTok y llama
     {
       id: 'pro-ilimitado',
       nombre: 'PLAN PRO ILIMITADO',
+      tipo: 'pospago',
       precioPrimerMes: '$300/mes (2 meses)',
       precioDespues: '$599/mes',
       activo: true,
@@ -106,6 +112,56 @@ Además incluye: WhatsApp, Instagram, Facebook, Spotify, YouTube, TikTok y llama
 💻 Hotspot incluido
 💰 Solo $300 al mes
 📅 Los primeros 2 meses, luego $599/mes`,
+      actualizadoEn: ahora,
+    },
+    {
+      id: 'recarga-100-porta',
+      nombre: 'Recarga $100 (portabilidad prepago)',
+      tipo: 'prepago_porta',
+      precioPrimerMes: '$100',
+      precioDespues: '$100 cada 30 días (mes 2 al 12)',
+      activo: true,
+      textoCliente: `💚 Recargando $100 te brindamos:
+
+📶 30 GB para navegar por 30 días en tu primera recarga.
+
+✨ Apps ILIMITADAS:
+🎬 YouTube, TikTok, ViX, Disney+, HBO Max y Crunchyroll, .
+📱 WhatsApp, Facebook, Messenger, Instagram y Spotify.
+
+🎁 Del mes 2 al 12 recibe 10 GB por 30 días con la misma recarga y sigue disfrutando de todas tus apps ilimitadas.`,
+      actualizadoEn: ahora,
+    },
+    {
+      id: 'recarga-200-porta',
+      nombre: 'Recarga $200 (portabilidad prepago)',
+      tipo: 'prepago_porta',
+      precioPrimerMes: '$200',
+      precioDespues: '$200 cada 30 días (mes 2 al 12)',
+      activo: true,
+      textoCliente: `💚 Recargando $200 te brindamos:
+
+📶 120 GB para navegar por 30 días en tu primera recarga.
+
+✨ Apps ILIMITADAS:
+🎬 YouTube, TikTok, ViX, Disney+, HBO Max y Crunchyroll, .
+📱 WhatsApp, Facebook, Messenger, Instagram y Spotify.
+
+🎁 Del mes 2 al 12 recibe 20 GB por 30 días con la misma recarga y sigue disfrutando de todas tus apps ilimitadas.`,
+      actualizadoEn: ahora,
+    },
+    {
+      id: 'recarga-100-esim',
+      nombre: 'Recarga $100 (línea nueva eSIM)',
+      tipo: 'prepago_nueva_esim',
+      precioPrimerMes: '$100',
+      precioDespues: '$100 cada 28 días (mes 2 al 3)',
+      activo: true,
+      textoCliente: `💚 Recargando $100, te brindamos 16 GB para navegar por 28 días en tu primera recarga.
+
+📱 Además, cuentas con WhatsApp, Instagram, Facebook, TikTok, YouTube, Spotify, Messenger, Google Maps, Waze, Uber, Disney+, HBO Max, ViX, Crunchyroll, X, Threads, Snapchat, Apple Music, Free Fire y PUBG Mobile ILIMITADOS.
+
+🎁 A partir del segundo y hasta el tercer mes, seguirás recibiendo 8 GB con vigencia de 14 días por la misma recarga.`,
       actualizadoEn: ahora,
     },
   ];

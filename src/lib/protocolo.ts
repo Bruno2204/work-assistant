@@ -1,5 +1,11 @@
+import type { Producto } from './chat';
 import type { ResultadoCurp, ResultadoRecarga } from './gobmx';
-import type { EstadoRespondio, MensajeChat, ResultadoInsercion } from './respondio';
+import type {
+  EstadoRespondio,
+  MensajeChat,
+  ResultadoCampoProducto,
+  ResultadoInsercion,
+} from './respondio';
 import type { DatosCapturados } from './types';
 import type { ResultadoSugerencia } from './llm/sugerencia';
 
@@ -15,17 +21,21 @@ export type MensajeContentABackground = {
 export type MensajePanelABackground =
   | { tipo: 'panel:pedirEstado' }
   | { tipo: 'panel:insertar'; texto: string }
-  | { tipo: 'panel:enfocarPestana' }
+  | { tipo: 'panel:escribirProducto'; texto: string }
   | {
       tipo: 'panel:sugerir';
       mensajes: MensajeChat[];
       sesion?: string;
       solicitudId?: string;
       pasoActual?: string;
+      producto?: Producto | null;
       datosCapturados?: DatosCapturados;
       fichaCliente?: string;
+      /** Instrucción libre del agente para esta sugerencia. */
+      instruccion?: string;
     }
   | { tipo: 'panel:consultarCurp'; curp: string }
+  | { tipo: 'panel:consultarCp'; cp: string }
   | { tipo: 'panel:recargarCurp' }
   | {
       tipo: 'panel:resumirPerfil';
@@ -50,13 +60,20 @@ export type ResultadoResumen =
 /** Service worker → content script. */
 export type MensajeBackgroundAContent =
   | { tipo: 'content:pedirEstado' }
-  | { tipo: 'content:insertar'; texto: string };
+  | { tipo: 'content:insertar'; texto: string }
+  | { tipo: 'content:escribirProducto'; texto: string };
 
 /** Service worker → content script de gob.mx. */
 export type MensajeGobmx = {
   tipo: 'gobmx:rellenar';
   curp: string;
   presionarBuscar: boolean;
+};
+
+/** Service worker → content script de la tienda Movistar (CACs). */
+export type MensajeCac = {
+  tipo: 'cac:rellenar';
+  cp: string;
 };
 
 /** Service worker → panel (difusión del estado de la pestaña activa). */
@@ -82,9 +99,10 @@ export function esMensajePanel(valor: unknown): valor is MensajePanelABackground
   return (
     valor.tipo === 'panel:pedirEstado' ||
     valor.tipo === 'panel:insertar' ||
-    valor.tipo === 'panel:enfocarPestana' ||
+    (valor.tipo === 'panel:escribirProducto' && typeof valor.texto === 'string') ||
     (valor.tipo === 'panel:sugerir' && Array.isArray(valor.mensajes)) ||
     (valor.tipo === 'panel:consultarCurp' && typeof valor.curp === 'string') ||
+    (valor.tipo === 'panel:consultarCp' && typeof valor.cp === 'string') ||
     valor.tipo === 'panel:recargarCurp' ||
     (valor.tipo === 'panel:resumirPerfil' &&
       Array.isArray(valor.mensajes) &&
@@ -101,9 +119,21 @@ export function esMensajeGobmx(valor: unknown): valor is MensajeGobmx {
   );
 }
 
+export function esMensajeCac(valor: unknown): valor is MensajeCac {
+  return (
+    esObjeto(valor) &&
+    valor.tipo === 'cac:rellenar' &&
+    typeof valor.cp === 'string'
+  );
+}
+
 export function esMensajeBackground(valor: unknown): valor is MensajeBackgroundAContent {
   if (!esObjeto(valor)) return false;
-  return valor.tipo === 'content:pedirEstado' || valor.tipo === 'content:insertar';
+  return (
+    valor.tipo === 'content:pedirEstado' ||
+    valor.tipo === 'content:insertar' ||
+    (valor.tipo === 'content:escribirProducto' && typeof valor.texto === 'string')
+  );
 }
 
 export function esEstadoRespondio(valor: unknown): valor is EstadoRespondio {
@@ -111,6 +141,10 @@ export function esEstadoRespondio(valor: unknown): valor is EstadoRespondio {
     esObjeto(valor) &&
     typeof valor.url === 'string' &&
     Array.isArray(valor.mensajes) &&
+    (valor.comentarios === undefined || Array.isArray(valor.comentarios)) &&
+    (valor.productoCampo === undefined ||
+      valor.productoCampo === null ||
+      typeof valor.productoCampo === 'string') &&
     esObjeto(valor.selectores) &&
     Array.isArray(valor.problemas)
   );
@@ -129,6 +163,16 @@ export function esEstadoPanel(valor: unknown): valor is EstadoPanel {
 export function esResultadoInsercion(valor: unknown): valor is ResultadoInsercion {
   if (!esObjeto(valor)) return false;
   if (valor.ok === true) return typeof valor.enviarHabilitado === 'boolean';
+  return valor.ok === false && typeof valor.motivo === 'string';
+}
+
+export function esResultadoCampoProducto(
+  valor: unknown,
+): valor is ResultadoCampoProducto {
+  if (!esObjeto(valor)) return false;
+  if (valor.ok === true) {
+    return typeof valor.valor === 'string' && typeof valor.sinCambios === 'boolean';
+  }
   return valor.ok === false && typeof valor.motivo === 'string';
 }
 

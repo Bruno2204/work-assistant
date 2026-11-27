@@ -18,6 +18,10 @@ export type EstadoRespondio = {
   url: string;
   chat: { contactId: string; nombre: string } | null;
   mensajes: MensajeChat[];
+  /** Bloques de datos pegados fuera del hilo (comentarios/notas). */
+  comentarios: string[];
+  /** Valor actual del campo Producto, leído sin escribir (null si no está). */
+  productoCampo?: string | null;
   selectores: EstadoSelectores;
   /** Qué elemento no se encontró, en lenguaje para el panel. */
   problemas: string[];
@@ -25,4 +29,8 @@ export type EstadoRespondio = {
 
 export type ResultadoInsercion =
   | { ok: true; enviarHabilitado: boolean }
+  | { ok: false; motivo: string };
+
+export type ResultadoCampoProducto =
+  | { ok: true; valor: string; sinCambios: boolean }
   | { ok: false; motivo: string };

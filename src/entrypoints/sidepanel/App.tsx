@@ -20,13 +20,14 @@ import { VistaChat } from './componentes/VistaChat';
 import { Ajustes } from './componentes/Ajustes';
 import { Clientes } from './componentes/Clientes';
 import { Faqs } from './componentes/Faqs';
+import { Reglas } from './componentes/Reglas';
 import { fechaParaArchivo } from './formato';
 
 type Vista = { tipo: 'lista' } | { tipo: 'editor'; plan: Plan; esNuevo: boolean };
 
 type Importacion = { nombreArchivo: string; resultado: ResultadoImportacion };
 
-type Seccion = 'chat' | 'planes' | 'clientes' | 'faq' | 'ajustes';
+type Seccion = 'chat' | 'planes' | 'clientes' | 'reglas' | 'faq' | 'ajustes';
 
 /**
  * Panel lateral del asistente.
@@ -232,6 +233,14 @@ export function App() {
         </button>
         <button
           type="button"
+          className={`pestana${seccion === 'reglas' ? ' pestana--activa' : ''}`}
+          aria-current={seccion === 'reglas' ? 'page' : undefined}
+          onClick={() => setSeccion('reglas')}
+        >
+          Reglas
+        </button>
+        <button
+          type="button"
           className={`pestana${seccion === 'faq' ? ' pestana--activa' : ''}`}
           aria-current={seccion === 'faq' ? 'page' : undefined}
           onClick={() => setSeccion('faq')}
@@ -249,9 +258,13 @@ export function App() {
       </nav>
 
       <main className="contenido">
-        {seccion === 'chat' && <VistaChat />}
+        {seccion === 'chat' && (
+          <VistaChat onIrASeccion={(siguiente) => setSeccion(siguiente)} />
+        )}
 
         {seccion === 'clientes' && <Clientes />}
+
+        {seccion === 'reglas' && <Reglas />}
 
         {seccion === 'faq' && <Faqs />}
 

@@ -1,59 +1,74 @@
 import { useState } from 'react';
-import {
-  MENSAJE_DIRECCION_FACTURACION,
-  MENSAJE_ESIM,
-  formatearDatosLinea,
-} from '@/lib/datosLinea';
-import type { DatosCapturados } from '@/lib/types';
+import type { ChatState } from '@/lib/chat';
+import { formatearDatosLinea } from '@/lib/datosLinea';
+import { mensajesDePaso } from '@/lib/flujo';
+import { solicitudPortabilidadPendiente } from '@/lib/maquinaEstados';
 import type { ResultadoInsercion } from '@/lib/respondio';
 
 type Props = {
-  capturados: DatosCapturados;
-  lineaNueva: boolean;
+  estado: ChatState;
+  onCambiarPaso: (pasoId: string) => void;
   onInsertarMensaje: (texto: string) => Promise<ResultadoInsercion>;
 };
 
+const ETIQUETAS_SOLICITUD: Record<'p_dn' | 'p_linea_activa' | 'p_nip', string> = {
+  p_dn: 'Solicitar número a portar',
+  p_linea_activa: 'Solicitar validación de línea activa',
+  p_nip: 'Solicitar NIP',
+};
+
 /**
- * Resumen de los datos de línea confirmados desde las tarjetas de detección.
- * No se editan acá: se confirman arriba y este bloque solo muestra/copia.
+ * Datos de línea confirmados: no se muestran en pantalla, solo se copian.
+ * También ofrece el botón del siguiente dato de la fase 1 (DN, línea activa o NIP).
  */
-export function DatosLinea({ capturados, lineaNueva, onInsertarMensaje }: Props) {
+export function DatosLinea({ estado, onCambiarPaso, onInsertarMensaje }: Props) {
   const [copiado, setCopiado] = useState(false);
-  const [aviso, setAviso] = useState<string | null>(null);
-  const [insertando, setInsertando] = useState<'esim' | 'facturacion' | null>(null);
-  const [resultado, setResultado] = useState<ResultadoInsercion | null>(null);
+  const [avisoCopia, setAvisoCopia] = useState<string | null>(null);
+  const [insertando, setInsertando] = useState(false);
+  const [avisoInsercion, setAvisoInsercion] = useState<ResultadoInsercion | null>(null);
 
-  const datosParaCopiar = {
-    dn: lineaNueva ? undefined : capturados.dn,
-    nip: lineaNueva ? undefined : capturados.nip,
-    dnContacto: capturados.dnContacto,
-    correo: capturados.correo,
-  };
+  const lineaNueva =
+    estado.branch === 'linea_nueva' || estado.producto === 'prepago_nueva_esim';
+  const solicitud = solicitudPortabilidadPendiente(estado);
+  const mensajeSolicitud = solicitud ? mensajesDePaso(solicitud)[0] : undefined;
 
-  const texto = formatearDatosLinea(datosParaCopiar);
+  const texto = formatearDatosLinea({
+    dn: lineaNueva ? undefined : estado.captured.dn,
+    nip: lineaNueva ? undefined : estado.captured.nip,
+    dnContacto: estado.captured.dnContacto,
+    correo: estado.captured.correo,
+  });
 
   async function copiar() {
     if (!texto) {
-      setAviso('No hay datos de línea confirmados para copiar.');
+      setAvisoCopia('No hay datos de línea confirmados para copiar.');
       return;
     }
 
     try {
       await navigator.clipboard.writeText(texto);
+      setAvisoCopia(null);
       setCopiado(true);
       window.setTimeout(() => setCopiado(false), 1500);
     } catch {
-      setAviso('No se pudo copiar. Copiá a mano.');
+      setAvisoCopia('No se pudo copiar. Copiá a mano.');
     }
   }
 
-  async function insertar(textoMensaje: string, tipo: 'esim' | 'facturacion') {
-    setInsertando(tipo);
-    setResultado(null);
+  async function solicitar() {
+    if (!solicitud || !mensajeSolicitud) return;
+
+    setInsertando(true);
+    setAvisoInsercion(null);
+
+    // El mensaje y el paso van juntos: si faltaba validar la línea activa,
+    // el panel deja de mostrar datos personales.
+    onCambiarPaso(solicitud);
+
     try {
-      setResultado(await onInsertarMensaje(textoMensaje));
+      setAvisoInsercion(await onInsertarMensaje(mensajeSolicitud));
     } finally {
-      setInsertando(null);
+      setInsertando(false);
     }
   }
 
@@ -65,13 +80,23 @@ export function DatosLinea({ capturados, lineaNueva, onInsertarMensaje }: Props)
         <p className="aviso aviso--info">Línea nueva: no se piden DN a portar ni NIP.</p>
       )}
 
-      {texto ? (
-        <pre className="datos-linea-texto">{texto}</pre>
-      ) : (
-        <p className="vacio">Sin datos de línea confirmados todavía.</p>
-      )}
+      <p className="campo__ayuda">
+        Se copian los datos confirmados, uno por línea. No se muestran en el panel.
+      </p>
 
       <div className="acciones-formulario">
+        {solicitud && mensajeSolicitud && (
+          <button
+            type="button"
+            className="boton boton--chico"
+            onClick={() => void solicitar()}
+            disabled={insertando}
+            title={mensajeSolicitud}
+          >
+            {insertando ? 'Insertando…' : ETIQUETAS_SOLICITUD[solicitud]}
+          </button>
+        )}
+
         <button
           type="button"
           className="boton boton--chico"
@@ -82,46 +107,15 @@ export function DatosLinea({ capturados, lineaNueva, onInsertarMensaje }: Props)
         </button>
       </div>
 
-      {aviso && <p className="aviso aviso--ok">{aviso}</p>}
-
-      <div className="bloque-separado">
-        <p className="subtitulo">Mensajes del flujo</p>
-
-        <div className="acciones-formulario">
-          <button
-            type="button"
-            className="boton boton--chico"
-            onClick={() => void insertar(MENSAJE_ESIM, 'esim')}
-            disabled={!capturados.curp || insertando !== null}
-            title={capturados.curp ? 'Insertar sin enviar' : 'Primero confirmá la CURP'}
-          >
-            {insertando === 'esim' ? 'Insertando…' : 'Insertar mensaje eSIM'}
-          </button>
-
-          <button
-            type="button"
-            className="boton boton--chico"
-            onClick={() => void insertar(MENSAJE_DIRECCION_FACTURACION, 'facturacion')}
-            disabled={insertando !== null}
-          >
-            {insertando === 'facturacion'
-              ? 'Insertando…'
-              : 'Insertar solicitud de facturación'}
-          </button>
-        </div>
-
-        <p className="campo__ayuda">
-          Se insertan en Respond.io sin enviar. El mensaje eSIM se habilita al confirmar la CURP.
+      {avisoInsercion && (
+        <p className={`aviso ${avisoInsercion.ok ? 'aviso--ok' : 'aviso--error'}`}>
+          {avisoInsercion.ok
+            ? 'Mensaje insertado en el cuadro de Respond.io. No se envió.'
+            : avisoInsercion.motivo}
         </p>
+      )}
 
-        {resultado && (
-          <p className={`aviso ${resultado.ok ? 'aviso--ok' : 'aviso--error'}`}>
-            {resultado.ok
-              ? 'Mensaje insertado en el cuadro de Respond.io. No se envió.'
-              : resultado.motivo}
-          </p>
-        )}
-      </div>
+      {avisoCopia && <p className="aviso aviso--error">{avisoCopia}</p>}
     </section>
   );
 }

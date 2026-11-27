@@ -6,7 +6,7 @@ import {
 } from './datosLinea';
 
 describe('formatearDatosLinea', () => {
-  it('respeta el orden DN, NIP, contacto y correo', () => {
+  it('devuelve solo los valores, en orden DN, NIP, contacto y correo', () => {
     expect(
       formatearDatosLinea({
         dn: '5512345678',
@@ -14,19 +14,12 @@ describe('formatearDatosLinea', () => {
         dnContacto: '5587654321',
         correo: 'juan@example.com',
       }),
-    ).toBe(
-      [
-        'DN A PORTAR: 5512345678',
-        'NIP: 1234',
-        'DN CONTACTO: 5587654321',
-        'CORREO: juan@example.com',
-      ].join('\n'),
-    );
+    ).toBe(['5512345678', '1234', '5587654321', 'juan@example.com'].join('\n'));
   });
 
   it('omite los campos vacíos', () => {
     expect(formatearDatosLinea({ dn: '5512345678', correo: 'a@b.com' })).toBe(
-      ['DN A PORTAR: 5512345678', 'CORREO: a@b.com'].join('\n'),
+      ['5512345678', 'a@b.com'].join('\n'),
     );
   });
 });

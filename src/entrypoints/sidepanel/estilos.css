@@ -721,6 +721,16 @@ textarea {
   background: #fff;
 }
 
+.deteccion--reemplazo {
+  border-color: #e6b34a;
+  background: #fffbf0;
+}
+
+.deteccion--reemplazo .deteccion__valor {
+  margin: 2px 0;
+  font-size: 12px;
+}
+
 .deteccion__cabecera {
   display: flex;
   flex-wrap: wrap;
@@ -750,16 +760,36 @@ textarea {
   margin-left: -6px;
 }
 
-.capturados {
-  margin-top: 10px;
-  padding-top: 8px;
-  border-top: 1px dashed var(--borde);
-  font-size: 12px;
+/* Listado de CACs --------------------------------------------------------- */
+
+.lista-cacs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 360px;
+  margin: 8px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
 }
 
-.capturados ul {
-  margin: 6px 0 0;
-  padding-left: 16px;
+.cac {
+  padding: 6px 8px;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.cac__nombre {
+  margin: 0;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.cac__direccion {
+  margin: 2px 0 4px;
+  font-size: 12px;
+  color: var(--texto-suave);
   overflow-wrap: anywhere;
 }
 

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { cargarAjustes } from '@/lib/ajustes';
 import type { ClientProfile } from '@/lib/chat';
 import { tituloPaso } from '@/lib/flujo';
+import { nombreVisiblePlan } from '@/lib/planes';
 import {
   aplicarRetencion,
   importarPerfiles,
@@ -217,7 +218,9 @@ export function Clientes() {
 
               <p className="ficha-lista__paso">{tituloPaso(perfil.state.stepId)}</p>
               {perfil.state.captured.planElegido && (
-                <p className="plan__meta">Plan: {perfil.state.captured.planElegido}</p>
+                <p className="plan__meta">
+                  Plan: {nombreVisiblePlan(perfil.state.captured.planElegido)}
+                </p>
               )}
               <p className="ficha-lista__resumen">
                 {perfil.resumen || 'Sin resumen todavía.'}

@@ -1,5 +1,6 @@
 import { defineContentScript } from 'wxt/utils/define-content-script';
 import { browser } from 'wxt/browser';
+import { escribirProductoCampo } from '@/content/campoProducto';
 import { insertarTextoEnCompositor } from '@/content/insertar';
 import { leerEstado } from '@/content/leerEstado';
 import { esMensajeBackground } from '@/lib/protocolo';
@@ -69,6 +70,16 @@ function iniciar(ctx: ContextoContent) {
       publicar(true);
       responder(estado);
       return;
+    }
+
+    if (mensaje.tipo === 'content:escribirProducto') {
+      void escribirProductoCampo(document, mensaje.texto).then((resultado) => {
+        if (!ctx.isValid) return;
+        responder(resultado);
+        publicar(true);
+        window.setTimeout(() => publicar(true), 400);
+      });
+      return true;
     }
 
     void insertarTextoEnCompositor(document, mensaje.texto).then((resultado) => {

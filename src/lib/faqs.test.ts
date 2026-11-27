@@ -1,6 +1,27 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { almacen, get, set } = vi.hoisted(() => {
+  const almacen = new Map<string, unknown>();
+  const get = vi.fn(async (claves: string | string[]) => {
+    const lista = Array.isArray(claves) ? claves : [claves];
+    return Object.fromEntries(
+      lista.filter((clave) => almacen.has(clave)).map((clave) => [clave, almacen.get(clave)]),
+    );
+  });
+  const set = vi.fn(async (valores: Record<string, unknown>) => {
+    for (const [clave, valor] of Object.entries(valores)) almacen.set(clave, valor);
+  });
+  return { almacen, get, set };
+});
+
+vi.mock('wxt/browser', () => ({
+  browser: { storage: { local: { get, set } } },
+}));
+
 import {
+  agregarFaqsNuevas,
+  cargarFaqs,
   faqUtilizable,
   faqsParaPrompt,
   fusionarFaqs,
@@ -15,7 +36,7 @@ const EJEMPLO = {
       id: 'p1',
       trigger: 'p1',
       categoria: 'sim_fisica_cac',
-      paso_flujo: 'n_cac_acepta',
+      paso_flujo: 'n_cac_entrega',
       cuando_usar: 'Cliente pregunta si el retiro de la SIM tiene costo',
       tipo: 'mensaje',
       texto: 'El retiro de la SIM es totalmente gratis.',
@@ -24,7 +45,7 @@ const EJEMPLO = {
     {
       id: 'a9',
       categoria: 'sim_fisica_cac',
-      paso_flujo: 'n_cac_acepta',
+      paso_flujo: 'n_cac_entrega',
       cuando_usar: 'Indicar la fecha asignada',
       tipo: 'mensaje',
       texto: 'asignare el retiro de su SIM para el dia /10/2026',
@@ -45,7 +66,7 @@ describe('parsearFaqs', () => {
     expect(primera).toMatchObject({
       id: 'p1',
       categoria: 'sim_fisica_cac',
-      pasoFlujo: 'n_cac_acepta',
+      pasoFlujo: 'n_cac_entrega',
       cuandoUsar: 'Cliente pregunta si el retiro de la SIM tiene costo',
       tipo: 'mensaje',
       estado: 'activo',
@@ -103,18 +124,39 @@ describe('parsearFaqs', () => {
     expect(duplicado.advertencias.join(' ')).toContain('repetido');
   });
 
-  it('lee el archivo real del proyecto (238 respuestas)', () => {
+  it('lee el archivo real del proyecto (244 respuestas)', () => {
     const contenido = readFileSync('json/respuestas_guardadas.json', 'utf8');
     const resultado = parsearFaqs(contenido);
 
     expect(resultado.errores).toEqual([]);
-    expect(resultado.faqs).toHaveLength(238);
+    expect(resultado.faqs).toHaveLength(244);
 
     const costoSim = resultado.faqs.find((faq) => faq.id === 'p1');
     expect(costoSim?.respuesta).toContain('El retiro de la SIM es totalmente gratis');
 
     const requisitos = resultado.faqs.find((faq) => faq.id === 'fq1');
     expect(requisitos?.respuesta).toContain('mayor de edad');
+
+    const recargaCuando = resultado.faqs.find((faq) => faq.id === 'prp1');
+    expect(recargaCuando?.respuesta).toContain('al momento de recoger tu SIM');
+
+    const recargaMinima = resultado.faqs.find((faq) => faq.id === 'prp2');
+    expect(recargaMinima?.respuesta).toContain('$60');
+
+    const eid = resultado.faqs.find((faq) => faq.id === 'eid1');
+    expect(eid?.respuesta).toContain('codigo EID');
+
+    const fechaChip = resultado.faqs.find((faq) => faq.id === 'fq3');
+    expect(fechaChip?.respuesta).toContain('recoger tu chip');
+    expect(fechaChip?.respuesta).not.toContain('Disculpe');
+
+    const promo = resultado.faqs.find((faq) => faq.id === 'promo1');
+    expect(promo?.respuesta).toContain('fianza de $220');
+    expect(promo?.respuesta).toContain('exclusivos de este canal');
+
+    const prepagoCosto = resultado.faqs.find((faq) => faq.id === 'prp3');
+    expect(prepagoCosto?.respuesta).toContain('no tiene costo ni pago inicial');
+    expect(prepagoCosto?.respuesta).toContain('recarga para activar');
 
     const utilizables = resultado.faqs.filter((faq) => faqUtilizable(faq));
     expect(utilizables.length).toBeGreaterThan(180);
@@ -154,7 +196,7 @@ describe('faqsParaPrompt', () => {
         preguntas: [],
         respuesta: 'El retiro es gratis.',
         categoria: 'sim_fisica_cac',
-        pasoFlujo: 'n_cac_acepta',
+        pasoFlujo: 'n_cac_entrega',
         cuandoUsar: 'Pregunta si cuesta',
         tipo: 'mensaje',
         estado: 'activo',
@@ -168,7 +210,7 @@ describe('faqsParaPrompt', () => {
       },
     ]);
 
-    expect(texto).toContain('### [p1] sim_fisica_cac · n_cac_acepta');
+    expect(texto).toContain('### [p1] sim_fisica_cac · n_cac_entrega');
     expect(texto).toContain('Cuándo usar: Pregunta si cuesta');
     expect(texto).toContain('El retiro es gratis.');
     expect(texto).not.toContain('No debería aparecer');
@@ -176,6 +218,59 @@ describe('faqsParaPrompt', () => {
 
   it('devuelve un texto por defecto si no hay FAQs', () => {
     expect(faqsParaPrompt([])).toContain('Sin preguntas frecuentes');
+  });
+});
+
+describe('semilla de FAQ', () => {
+  beforeEach(() => {
+    almacen.clear();
+    get.mockClear();
+    set.mockClear();
+  });
+
+  it('siembra el JSON del repo la primera vez', async () => {
+    const faqs = await cargarFaqs();
+
+    expect(faqs).toHaveLength(244);
+    expect(faqs.some((faq) => faq.id === 'prp1')).toBe(true);
+    expect(almacen.get('faqs:v1')).toBe(faqs);
+    expect(almacen.has('faqs:semilla')).toBe(true);
+  });
+
+  it('no vuelve a agregar una FAQ borrada si la semilla no cambió', async () => {
+    await cargarFaqs();
+
+    const guardadas = almacen.get('faqs:v1') as FaqItem[];
+    const sinPrp1 = guardadas.filter((faq) => faq.id !== 'prp1');
+    almacen.set('faqs:v1', sinPrp1);
+
+    const faqs = await cargarFaqs();
+
+    expect(faqs.some((faq) => faq.id === 'prp1')).toBe(false);
+  });
+
+  it('agrega las FAQ nuevas cuando la semilla cambió, sin pisar ediciones', () => {
+    const existentes: FaqItem[] = [
+      { id: 'a', preguntas: [], respuesta: 'Editada por el agente' },
+    ];
+    const nuevas: FaqItem[] = [
+      { id: 'a', preguntas: [], respuesta: 'Versión del repo' },
+      { id: 'b', preguntas: [], respuesta: 'Nueva del repo' },
+    ];
+
+    const resultado = agregarFaqsNuevas(existentes, nuevas);
+
+    expect(resultado.map((faq) => faq.id)).toEqual(['a', 'b']);
+    expect(resultado[0]!.respuesta).toBe('Editada por el agente');
+    expect(resultado[1]!.respuesta).toBe('Nueva del repo');
+  });
+
+  it('no toca el arreglo si no hay FAQ nuevas', () => {
+    const existentes: FaqItem[] = [{ id: 'a', preguntas: [], respuesta: 'X' }];
+
+    expect(
+      agregarFaqsNuevas(existentes, [{ id: 'a', preguntas: [], respuesta: 'Y' }]),
+    ).toBe(existentes);
   });
 });
 

@@ -271,8 +271,10 @@ export function Ajustes() {
           <span>Guardar datos sensibles en la ficha (CURP, correo, DN, CP)</span>
         </label>
         <p className="campo__ayuda">
-          Desactivado por defecto. El NIP y los códigos SMS nunca se guardan, con este ajuste
-          activado o no.
+          Desactivado por defecto. Los datos confirmados se mantienen mientras el panel
+          esté abierto; activá esta opción para conservarlos al cerrarlo o recargarlo. El
+          NIP se guarda en la ficha siempre, para no tener que pedírselo de nuevo al
+          cliente; los códigos SMS no se guardan.
         </p>
 
         <div className="campo campo--separado">

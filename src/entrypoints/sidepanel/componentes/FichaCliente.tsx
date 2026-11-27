@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import type { ClientProfile, NotaCliente } from '@/lib/chat';
 import { tituloPaso } from '@/lib/flujo';
+import { nombreVisiblePlan } from '@/lib/planes';
+import { buscarPlan, etiquetaProducto } from '@/lib/producto';
 import type { DatosCapturados, Plan } from '@/lib/types';
 import { formatearFecha } from '../formato';
 
@@ -14,23 +16,20 @@ const ETIQUETAS_CAPTURADO: Partial<Record<keyof DatosCapturados, string>> = {
   contactoAdicional: 'Contacto adicional',
   nombreTitular: 'Titular',
   planElegido: 'Plan',
+  productoTexto: 'Producto',
 };
 
 type Props = {
   perfil: ClientProfile;
   nombreChat: string;
   cantidadMensajes: number;
-  esPestanaActiva: boolean;
-  resumiendo: boolean;
-  errorResumen: string | null;
   planes: Plan[];
-  onEnfocar: () => void;
   onActualizar: () => void;
   onAgregarNota: (texto: string) => void;
   onEditarNota: (id: string, texto: string) => void;
   onBorrarNota: (id: string) => void;
   onCambiarPlan: (planElegido: string) => void;
-  onActualizarResumen: () => void;
+  onCambiarProductoTexto: (texto: string) => void;
   onOlvidar: () => void;
 };
 
@@ -38,22 +37,39 @@ export function FichaCliente({
   perfil,
   nombreChat,
   cantidadMensajes,
-  esPestanaActiva,
-  resumiendo,
-  errorResumen,
   planes,
-  onEnfocar,
   onActualizar,
   onAgregarNota,
   onEditarNota,
   onBorrarNota,
   onCambiarPlan,
-  onActualizarResumen,
+  onCambiarProductoTexto,
   onOlvidar,
 }: Props) {
+  const sugerenciaProducto = etiquetaProducto(perfil.state, planes);
+  // Las recargas son prepago: en "Plan de interés" basta la opción Prepago.
+  const planesPospago = planes.filter((plan) => (plan.tipo ?? 'pospago') === 'pospago');
+  const planGuardado = buscarPlan(perfil.state.captured.planElegido, planes);
+  const planSeleccionado =
+    planGuardado?.tipo && planGuardado.tipo !== 'pospago'
+      ? 'Prepago'
+      : (perfil.state.captured.planElegido ?? '');
   const [nuevaNota, setNuevaNota] = useState('');
   const [editando, setEditando] = useState<string | null>(null);
   const [textoEdicion, setTextoEdicion] = useState('');
+  const [copiadoProducto, setCopiadoProducto] = useState(false);
+
+  async function copiarProducto() {
+    const texto = perfil.state.captured.productoTexto;
+    if (!texto) return;
+    try {
+      await navigator.clipboard.writeText(texto);
+      setCopiadoProducto(true);
+      window.setTimeout(() => setCopiadoProducto(false), 1500);
+    } catch {
+      // Se puede copiar a mano desde el input.
+    }
+  }
 
   function agregar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -87,11 +103,6 @@ export function FichaCliente({
           </p>
         </div>
         <div className="chat-acciones">
-          {!esPestanaActiva && (
-            <button type="button" className="boton-icono" onClick={onEnfocar}>
-              Ir a Respond.io
-            </button>
-          )}
           <button type="button" className="boton-icono" onClick={onActualizar}>
             Actualizar
           </button>
@@ -130,48 +141,49 @@ export function FichaCliente({
         <label htmlFor="plan-ficha">Plan de interés</label>
         <select
           id="plan-ficha"
-          value={perfil.state.captured.planElegido ?? ''}
+          value={planSeleccionado}
           onChange={(evento) => onCambiarPlan(evento.target.value)}
         >
           <option value="">Sin definir</option>
-          {planes.map((plan) => (
+          <option value="Prepago">Prepago</option>
+          {planesPospago.map((plan) => (
             <option key={plan.id} value={plan.nombre}>
-              {plan.nombre}
+              {nombreVisiblePlan(plan.nombre)}
             </option>
           ))}
         </select>
       </div>
 
-      <div className="ficha-resumen">
-        <div className="ficha-resumen__cabecera">
-          <strong>Resumen</strong>
+      <div className="campo">
+        <label htmlFor="producto-ficha">Producto (campo de Respond.io)</label>
+        <input
+          id="producto-ficha"
+          type="text"
+          value={perfil.state.captured.productoTexto ?? ''}
+          onChange={(evento) => onCambiarProductoTexto(evento.target.value)}
+          placeholder="porta 30 eSIM"
+          autoComplete="off"
+        />
+        <div className="acciones-formulario">
           <button
             type="button"
             className="boton-icono"
-            onClick={onActualizarResumen}
-            disabled={resumiendo}
+            onClick={() => onCambiarProductoTexto(sugerenciaProducto)}
+            disabled={!sugerenciaProducto}
           >
-            {resumiendo ? 'Actualizando…' : 'Actualizar resumen'}
+            {sugerenciaProducto
+              ? `Usar etiqueta: ${sugerenciaProducto}`
+              : 'Completá plan, rama y entrega'}
+          </button>
+          <button
+            type="button"
+            className="boton-icono"
+            onClick={() => void copiarProducto()}
+            disabled={!perfil.state.captured.productoTexto}
+          >
+            {copiadoProducto ? 'Copiado' : 'Copiar producto'}
           </button>
         </div>
-        {perfil.resumen ? (
-          <p className="ficha-resumen__texto">{perfil.resumen}</p>
-        ) : (
-          <p className="vacio">
-            Se genera automáticamente cuando insertás un borrador. También podés pedirlo con
-            “Actualizar resumen”.
-          </p>
-        )}
-        {perfil.resumenActualizadoEn && (
-          <p className="campo__ayuda">
-            Actualizado {formatearFecha(perfil.resumenActualizadoEn)}
-          </p>
-        )}
-        {errorResumen && (
-          <p className="aviso aviso--error" role="alert">
-            {errorResumen}
-          </p>
-        )}
       </div>
 
       <details className="ficha-notas">

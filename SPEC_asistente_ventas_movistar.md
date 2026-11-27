@@ -112,7 +112,7 @@ type ClientProfile = {
   - Ajuste "Borrar fichas sin actividad en N días" (por defecto 30; 0 = nunca).
   - Botón "Olvidar a este cliente" (borra la ficha completa, con confirmación).
   - Botón "Exportar/Importar fichas" en JSON (respaldo).
-- **Ajuste "Guardar datos sensibles en la ficha":** **desactivado por defecto**. Si está desactivado, `captured` no guarda CURP, correo, DN ni dirección (solo resumen, notas, paso y plan). Lo activo yo en Ajustes, después de verificar la política de la empresa. El NIP y los códigos SMS **nunca** se guardan, con el ajuste que sea.
+- **Ajuste "Guardar datos sensibles en la ficha":** **desactivado por defecto**. Si está desactivado, `captured` no guarda CURP, correo, DN ni dirección en disco (solo resumen, notas, paso y plan). En memoria se conservan mientras el panel esté abierto, para no perderlos al cambiar de chat; al cerrar o recargar el panel se descartan. Lo activo yo en Ajustes, después de verificar la política de la empresa. **El NIP sí se guarda en la ficha** (decisión 2026-11-26), con el ajuste activado o no: sobrevive al cambio de chat y a recargar el panel, para no tener que pedírselo de nuevo al cliente. Los códigos SMS **nunca** se guardan.
 
 ### 4.3 Modo descubrimiento de selectores
 
@@ -131,6 +131,10 @@ Los selectores van en un único archivo `selectors.ts` (o configurable desde Aju
 ## 5. Flujo de venta (máquina de estados)
 
 Origen: diagrama "Flujo Pospago". Son dos diagramas: uno **"sin datos"** (fase 1, portabilidad) que termina enlazando con el otro, **"sin datos personales brindados"** (fase 2). *(Interpretación mía, confirmar en la sección 12.)* Cada paso tiene una **tipificación** (etiqueta que aplico en Respond.io).
+
+> **Actualización 2026-11-24:** el flujo real relevado (incluye prepago portabilidad, prepago línea nueva eSIM, mensajes literales y regla de fecha de entrega) está en **`docs/flujo-venta.md`**. Ese documento manda sobre esta sección cuando haya diferencias.
+>
+> **Actualización 2026-11-25:** el flujo quedó **unificado**. Los pasos de las ramas separadas que aparecen abajo se reemplazaron por un solo camino (`p_saludo` → `p_confirmo_plan` → `p_dn` → `p_linea_activa` → `p_nip` → `s_datos_personales` → `s_valida_equipo` → `n_cac_entrega` → `c_facturacion` → `c_registro`), con mensajes que cambian según producto y entrega. El cierre vive dentro de `c_facturacion`. Ver `docs/flujo-venta.md` §3.
 
 ### 5.1 Fase 1 — Plan y portabilidad
 
@@ -232,7 +236,7 @@ Normalizar siempre: mayúsculas y quitar espacios/guiones para CURP.
 | **Código postal** | 5 dígitos. Solo capturar como CP si el paso actual lo está pidiendo (`n_ofrece_cac`) o el mensaje es solo esos 5 dígitos. |
 | **Correo** | Regex estándar de email. |
 | **DN (número de línea)** | 10 dígitos (permitir espacios/guiones). Solo en pasos de portabilidad. |
-| **NIP** | 4 dígitos. Solo en el paso `p_nip`. **Nunca se envía al LLM.** |
+| **NIP** | 4 dígitos. Solo en el paso `p_nip`. **Nunca se envía al LLM.** Se guarda en la ficha. |
 | **Código de SMS / vigencia** | Mensajes del tipo "6904 con vigencia 28/11/26": tratar como NIP + fecha de vigencia. |
 
 Cada detección aparece en el panel como una "tarjeta" con acciones: *copiar*, *confirmar* (guarda en `captured`) y, para CURP, *Consultar CURP*. Si hay **más de un candidato** del mismo tipo, mostrarlos todos y no elegir por mí.
@@ -409,7 +413,7 @@ Detalles de implementación:
 - **Nunca auto-enviar.** Insertar el borrador en el cuadro de Respond.io y nada más.
 - **Enmascarar antes de llamar al LLM:** NIP y códigos SMS se **eliminan** siempre. CURP, correo, DN y direcciones se reemplazan por marcadores (`[CURP]`, `[CORREO]`, `[DN]`), y se restauran localmente si hace falta insertarlos. Ajuste "Enviar datos personales al modelo": **desactivado por defecto**.
 - La clave de API vive solo en `chrome.storage.local`; nunca en el código ni en logs.
-- **No guardar la transcripción completa** de las conversaciones. Lo que persiste es la ficha de cliente (sección 4.5): estado, notas, resumen IA enmascarado e historial de pasos. Datos sensibles (CURP, correo, DN, dirección) solo si el ajuste correspondiente está activado. NIP y códigos SMS, nunca.
+- **No guardar la transcripción completa** de las conversaciones. Lo que persiste es la ficha de cliente (sección 4.5): estado, notas, resumen IA enmascarado e historial de pasos. Datos sensibles (CURP, correo, DN, dirección) solo si el ajuste correspondiente está activado; con el ajuste desactivado se mantienen en memoria mientras el panel esté abierto, para no perderlos al cambiar de chat. El NIP sí se guarda en la ficha; los códigos SMS, nunca.
 - Retención configurable y borrado por cliente (sección 4.5). Todo queda **local** en el navegador; nada se sube a ningún servidor propio.
 - Permisos mínimos en el manifest: solo `app.respond.io`, `www.gob.mx/curp`, la API del proveedor de LLM, `storage`, `sidePanel`, `tabs`/`scripting` según haga falta.
 - Captcha de gob.mx: siempre manual.
@@ -433,11 +437,13 @@ Detalles de implementación:
 - Ningún mensaje se envía sin que yo lo presione.
 - Las respuestas con precios coinciden con el texto de los planes activos.
 - Un CURP válido detectado puede consultarse con un clic.
-- Un NIP nunca sale del navegador hacia el LLM ni se guarda en la ficha.
+- Un NIP nunca sale del navegador hacia el LLM y permanece en la ficha al cambiar de chat o recargar el panel.
 - Al reabrir un chat de un cliente anterior, el panel muestra su ficha en menos de 1 segundo.
 - "Olvidar a este cliente" elimina todo rastro de esa ficha.
 
 ## 12. Preguntas abiertas (el agente debe plantearlas cuando lleguen a ese punto)
+
+> **Actualización 2026-11-24:** varias de estas preguntas ya se resolvieron (interpretación del flujo, FVC = fecha de entrega de la SIM, ramas prepago y línea no activa). La fuente vigente es **`docs/flujo-venta.md`**; lo que sigue pendiente está en **`docs/pendientes.md`**. Esta sección queda como registro histórico.
 
 1. **Interpretación de los diagramas:** ¿la fase 1 ("sin datos") es la entrada para clientes de portabilidad y desemboca en el flujo de "sin datos personales brindados"? ¿Y "línea nueva" omite DN/línea activa/NIP?
 2. **FVC:** el diagrama dice "indicar la FVC más próxima" al compartir los CACs. Significado exacto (no asumir).

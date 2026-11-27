@@ -53,6 +53,7 @@ describe('parsearImportacion', () => {
     expect(resultado.planes[0]).toEqual({
       id: 'pro-50',
       nombre: 'Plan de prueba',
+      tipo: 'pospago',
       precioPrimerMes: '$99 primer mes',
       precioDespues: '$199/mes',
       activo: false,

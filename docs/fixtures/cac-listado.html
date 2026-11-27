@@ -1,0 +1,106 @@
+<!--
+  Fragmento real del listado de CACs de la tienda Movistar
+  (https://tienda.movistar.com.mx/flujo-ventas/plan-sin-equipo/checkout/).
+  Se pegó el contenedor #js_geo_option_cards después de buscar un CP.
+  Las tarjetas traen nombre y dirección (no traen horario).
+-->
+<div id="js_geolocation_container" data-bind="scope: 'skuLookup'" class="geo-cac-elocker-option__grid-container">
+  <div id="camposmap" class="cp-input-buttons__geo-container">
+    <p class="geolocalization-title">
+      Ingresa el código postal y elige la tienda de tu preferencia
+    </p>
+    <div class="checkout-input-geo__container">
+      <div class="checkout-input-geo" data-content="No se encontró una tienda con su código postal indicado, favor de intentar con uno distinto. ">
+        <label class="checkout-input-geo__label" for="js_codigo_postal">
+          <input id="js_codigo_postal" data-bind="textInput: codigoPostal, event: { keydown: ensureNumberical, blur: blurCp}, hasFocus: isSelected" name="cacSearchPostalCode" type="text" maxlength="5" placeholder=" ">
+          <span class="checkout-input-geo__label-title">Código Postal</span>
+          <span id="iconPostalCode" class="icono-warning" style="display: none;"></span>
+        </label>
+      </div>
+      <div class="checkout-geo__button-wrapper">
+        <button id="js_search_cacs_by_postal_code" data-bind="click: buscarCacs, visible: mostrarBotonBuscar" type="button" class="checkout-geo__button-search custom-border-btnCP">
+          <p>Buscar</p>
+        </button>
+        <button id="js_delete_postal_code" data-bind="click: limpiarCodigoPostal, visible: mostrarBotonBorrar" type="button" class="checkout-geo__button-clean" style="display: none;">
+          <p>Buscar</p>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="geo_cards__container" style="display: block;">
+    <div id="js_geo_option_cards" class="geo-cac-elocker-option__grid-container">
+      <div class="geo-cac-elocker-option__container cacs">
+        <label class="cac_seleccionado geo-cac-elocker-option__radio-label" name="tienda" for="21090016cac">
+          <p class="geo-cac-elocker-option__place-title">CAC Acoxpa</p>
+          <p class="geo-cac-elocker-option__place-address">Calle: Av. Acoxpa 430, Col: Ex Hacienda Coapa Tlalpan, Tlalpan, Cdmx, Cp: 14300</p>
+        </label>
+        <input class="geo-cac-elocker-option__radio-input" type="radio" name="cac-option" id="21090016cac" value=" CAC ACOXPA - Calle: AV. ACOXPA 430, Col: EX HACIENDA COAPA TLALPAN, TLALPAN, CDMX, CP: 14300">
+      </div>
+
+      <div class="geo-cac-elocker-option__container cacs">
+        <label class="cac_seleccionado geo-cac-elocker-option__radio-label" name="tienda" for="99090031cac">
+          <p class="geo-cac-elocker-option__place-title">CAC Gran Sur Df</p>
+          <p class="geo-cac-elocker-option__place-address">Calle: Periferico Sur 5550, Col: Pedregral De Carrasco, Coyoacan, Cdmx, Cp: 4700</p>
+        </label>
+        <input class="geo-cac-elocker-option__radio-input" type="radio" name="cac-option" id="99090031cac" value=" CAC GRAN SUR DF - Calle: PERIFERICO SUR 5550, Col: PEDREGRAL DE CARRASCO, COYOACAN, CDMX, CP: 4700">
+      </div>
+
+      <div class="geo-cac-elocker-option__container cacs">
+        <label class="cac_seleccionado geo-cac-elocker-option__radio-label" name="tienda" for="99090123cac">
+          <p class="geo-cac-elocker-option__place-title">Mini CAC Patio Revolucion</p>
+          <p class="geo-cac-elocker-option__place-address">Calle: Av.enida Revolucion 1817, Col: Loreto, Alvaro Obregon, Cdmx, Cp: 1090</p>
+        </label>
+        <input class="geo-cac-elocker-option__radio-input" type="radio" name="cac-option" id="99090123cac" value=" MINI CAC PATIO REVOLUCION - Calle: AV.ENIDA REVOLUCION 1817, Col: LORETO, ALVARO OBREGON, CDMX, CP: 1090">
+      </div>
+
+      <div class="geo-cac-elocker-option__container cacs">
+        <label class="cac_seleccionado geo-cac-elocker-option__radio-label" name="tienda" for="99090052cac">
+          <p class="geo-cac-elocker-option__place-title">Smart Store Oasis Coyoacan</p>
+          <p class="geo-cac-elocker-option__place-address">Calle: Av. Universidad 1778, Col: Romero De Terreros, Coyoacan, Cdmx, Cp: 4310</p>
+        </label>
+        <input class="geo-cac-elocker-option__radio-input" type="radio" name="cac-option" id="99090052cac" value=" SMART STORE OASIS COYOACAN - Calle: AV. UNIVERSIDAD 1778, Col: ROMERO DE TERREROS, COYOACAN, CDMX, CP: 4310">
+      </div>
+
+      <div class="geo-cac-elocker-option__container cacs">
+        <label class="cac_seleccionado geo-cac-elocker-option__radio-label" name="tienda" for="38090006cac">
+          <p class="geo-cac-elocker-option__place-title">CAC Altavista</p>
+          <p class="geo-cac-elocker-option__place-address">Calle: Camino Al Desierto De Los Leones 52, Col: San Angel, Alvaro Obregon, Cdmx, Cp: 1000</p>
+        </label>
+        <input class="geo-cac-elocker-option__radio-input" type="radio" name="cac-option" id="38090006cac" value=" CAC ALTAVISTA - Calle: CAMINO AL DESIERTO DE LOS LEONES 52, Col: SAN ANGEl, ALVARO OBREGON, CDMX, CP: 1000">
+      </div>
+
+      <div class="geo-cac-elocker-option__container cacs">
+        <label class="cac_seleccionado geo-cac-elocker-option__radio-label" name="tienda" for="99090075cac">
+          <p class="geo-cac-elocker-option__place-title">CAC Portal San Angel</p>
+          <p class="geo-cac-elocker-option__place-address">Calle: Av. Revolucion 1267 L Ssb05, Col: Los Alpes, Alvaro Obregon, Cdmx, Cp: 1040</p>
+        </label>
+        <input class="geo-cac-elocker-option__radio-input" type="radio" name="cac-option" id="99090075cac" value=" CAC PORTAL SAN ANGEL - Calle: AV. REVOLUCION 1267 L SSB05, Col: LOS ALPES, ALVARO OBREGON, CDMX, CP: 1040">
+      </div>
+
+      <div class="geo-cac-elocker-option__container cacs">
+        <label class="cac_seleccionado geo-cac-elocker-option__radio-label" name="tienda" for="99090059cac">
+          <p class="geo-cac-elocker-option__place-title">Mini CAC Insurgentes Ii</p>
+          <p class="geo-cac-elocker-option__place-address">Calle: Av Insurgentes Sur 1352, Col: Actipan, Benito Juarez, Cdmx, Cp: 3230</p>
+        </label>
+        <input class="geo-cac-elocker-option__radio-input" type="radio" name="cac-option" id="99090059cac" value=" MINI CAC INSURGENTES II - Calle: AV INSURGENTES SUR 1352, Col: ACTIPAN, BENITO JUAREZ, CDMX, CP: 3230">
+      </div>
+
+      <div class="geo-cac-elocker-option__container cacs">
+        <label class="cac_seleccionado geo-cac-elocker-option__radio-label" name="tienda" for="99090006cac">
+          <p class="geo-cac-elocker-option__place-title">Smart Store Pabellon Del Valle</p>
+          <p class="geo-cac-elocker-option__place-address">Calle: Av. Universidad 740, Col: Universidad, Benito Juarez, Cdmx, Cp: 3310</p>
+        </label>
+        <input class="geo-cac-elocker-option__radio-input" type="radio" name="cac-option" id="99090006cac" value=" SMART STORE PABELLON DEL VALLE - Calle: AV. UNIVERSIDAD 740, Col: UNIVERSIDAD, BENITO JUAREZ, CDMX, CP: 3310">
+      </div>
+
+      <div class="geo-cac-elocker-option__container cacs">
+        <label class="cac_seleccionado geo-cac-elocker-option__radio-label" name="tienda" for="21090044cac">
+          <p class="geo-cac-elocker-option__place-title">Mini CAC Portal Churubusco</p>
+          <p class="geo-cac-elocker-option__place-address">Calle: Av. Rio Churubusco 583 Esquina La Viga, Col: Sector Popula, Iztapalapa, Cdmx, Cp: 9060</p>
+        </label>
+        <input class="geo-cac-elocker-option__radio-input" type="radio" name="cac-option" id="21090044cac" value=" MINI CAC PORTAL CHURUBUSCO - Calle: AV. RIO CHURUBUSCO 583 ESQUINA LA VIGA, Col: SECTOR POPULA, IZTAPALAPA, CDMX, CP: 9060">
+      </div>
+    </div>
+  </div>
+</div>

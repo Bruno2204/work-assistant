@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { extraerReplyParcial } from './parcial';
-import { parsearSugerencia, pedirSugerencia } from './sugerencia';
+import { parsearSugerencia, pedirSugerencia, quitarEmojis } from './sugerencia';
 import type { LLMProvider } from './tipos';
 
 const VALIDA = {
@@ -42,6 +42,15 @@ describe('parsearSugerencia', () => {
       parsearSugerencia(JSON.stringify({ ...VALIDA, tipificacion_sugerida: 'Inventada' })),
     ).toBeNull();
     expect(parsearSugerencia(JSON.stringify({ ...VALIDA, reply: '   ' }))).toBeNull();
+  });
+});
+
+describe('quitarEmojis', () => {
+  it('saca emojis decorativos y deja el texto', () => {
+    expect(quitarEmojis('Del Plan PRO 13: 💰 Solo $120, luego $239/mes.')).toBe(
+      'Del Plan PRO 13: Solo $120, luego $239/mes.',
+    );
+    expect(quitarEmojis('Listo 😊')).toBe('Listo');
   });
 });
 
@@ -88,6 +97,24 @@ describe('pedirSugerencia', () => {
     expect(resultado.ok).toBe(true);
     expect(trozos[0]).toBe('');
     expect(trozos.at(-1)).toBe(json);
+  });
+
+  it('quita los emojis del borrador y de las alternativas', async () => {
+    const proveedor: LLMProvider = {
+      nombre: 'falso',
+      async generar() {
+        return JSON.stringify(VALIDA);
+      },
+    };
+
+    const resultado = await pedirSugerencia(proveedor, 'sistema', 'mensaje');
+
+    expect(resultado.ok).toBe(true);
+    if (resultado.ok) {
+      expect(resultado.sugerencia.reply).toBe(
+        'El Plan PRO 20 cuesta $155 el primer mes y luego $309/mes',
+      );
+    }
   });
 
   it('reintenta una vez si el modelo devuelve JSON malformado', async () => {

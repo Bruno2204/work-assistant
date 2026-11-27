@@ -1,28 +1,46 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { browser } from 'wxt/browser';
 import { cargarAjustes, type Ajustes } from '@/lib/ajustes';
-import { cargarPlanes } from '@/lib/almacenamiento';
-import { type ChatState, type ClientProfile, type Rama } from '@/lib/chat';
-import { detectarEnMensajes, type Deteccion } from '@/lib/detecciones';
+import { cargarPlanes, cargarReglas } from '@/lib/almacenamiento';
+import { esResultadoCp, type ResultadoCp } from '@/lib/cac';
+import { type ChatState, type ClientProfile } from '@/lib/chat';
+import { detectarDatos, detectarEnMensajes, type Deteccion } from '@/lib/detecciones';
 import { enmascarar } from '@/lib/enmascarar';
-import { tituloPaso } from '@/lib/flujo';
-import type { ResultadoCurp } from '@/lib/gobmx';
+import {
+  MENSAJE_CORREO_ESIM,
+  MENSAJE_EXTRANJERO,
+  MENSAJE_MENOR_EDAD,
+  MENSAJE_PASAPORTE,
+  MENSAJE_TITULAR_ALTERNO,
+  MENSAJE_TITULAR_DISTINTO,
+  renderMensaje,
+  tituloPaso,
+} from '@/lib/flujo';
+import { esCorreoEsimValido } from '@/lib/correoEsim';
+import { edadDesdeTexto } from '@/lib/edad';
+import { esExtranjero } from '@/lib/nacionalidad';
+import type { ReglaFlujo } from '@/lib/reglas';
 import { extraerReplyParcial } from '@/lib/llm/parcial';
 import type { SugerenciaLLM } from '@/lib/llm/sugerencia';
 import {
   aplicarTransicion,
+  cambiarModalidad,
   cambiarPaso,
+  cambiarProducto,
   cambiarRama,
+  PASOS_FASE1,
+  pasoPorDatosCapturados,
+  solicitudPortabilidadPendiente,
   sugerirPaso,
   tipificacionSugerida,
   type Transicion,
 } from '@/lib/maquinaEstados';
 import { cargarPerfil, guardarPerfil, olvidarPerfil, textoFichaParaPrompt } from '@/lib/perfiles';
+import { detectarPlanes } from '@/lib/planes';
+import { buscarPlan, esEsim, etiquetaProducto } from '@/lib/producto';
 import {
   esEstadoPanel,
-  esResultadoCurp,
   esResultadoInsercion,
-  esResultadoRecarga,
   esResultadoResumen,
   esResultadoSugerencia,
   esSugerenciaParcial,
@@ -30,20 +48,37 @@ import {
 } from '@/lib/protocolo';
 import type { ResultadoInsercion } from '@/lib/respondio';
 import type { Plan } from '@/lib/types';
-import { CLAVE_POR_TIPO, DatosDetectados, type ClaveCapturada } from './DatosDetectados';
+import { AvisoRegla } from './AvisoRegla';
+import {
+  CLAVE_POR_TIPO,
+  deteccionesVisibles,
+  pideCodigoPostal,
+  type ClaveCapturada,
+} from '@/lib/deteccionesVisibles';
+import { DatosDetectados } from './DatosDetectados';
 import { DatosLinea } from './DatosLinea';
 import { FichaCliente } from './FichaCliente';
 import { PasoFlujo } from './PasoFlujo';
+
+type SeccionSinRespondio = 'planes' | 'clientes' | 'reglas' | 'faq' | 'ajustes';
+
+/** Pasos de datos personales que no pueden ir antes de la fase 1. */
+const PASOS_DE_DATOS = new Set(['s_datos_personales']);
+
+type Props = {
+  onIrASeccion?: (seccion: SeccionSinRespondio) => void;
+};
 
 /**
  * Vista de chat: estado de Respond.io, borrador sugerido por IA y inserción
  * en el cuadro de respuesta (M2 + M3).
  */
-export function VistaChat() {
+export function VistaChat({ onIrASeccion }: Props = {}) {
   const [estadoPanel, setEstadoPanel] = useState<EstadoPanel | null>(null);
   const [contactoActual, setContactoActual] = useState<string | null>(null);
 
   const [borrador, setBorrador] = useState('');
+  const [instruccionIA, setInstruccionIA] = useState('');
   const [sugiriendo, setSugiriendo] = useState(false);
   const [segundos, setSegundos] = useState(0);
   const [sugerencia, setSugerencia] = useState<SugerenciaLLM | null>(null);
@@ -56,17 +91,18 @@ export function VistaChat() {
   const [perfil, setPerfil] = useState<ClientProfile | null>(null);
   const [ajustes, setAjustes] = useState<Ajustes | null>(null);
   const [resumiendo, setResumiendo] = useState(false);
-  const [errorResumen, setErrorResumen] = useState<string | null>(null);
   const [planes, setPlanes] = useState<Plan[]>([]);
+  const [reglas, setReglas] = useState<ReglaFlujo[]>([]);
   const [consultandoCurp, setConsultandoCurp] = useState<string | null>(null);
   const [recargandoCurp, setRecargandoCurp] = useState(false);
-  const [avisoRecarga, setAvisoRecarga] = useState<{ ok: boolean; texto: string } | null>(
-    null,
-  );
-  const [resultadoCurp, setResultadoCurp] = useState<{
-    curp: string;
-    resultado: ResultadoCurp;
+  const [consultandoCp, setConsultandoCp] = useState<string | null>(null);
+  const [resultadoCp, setResultadoCp] = useState<{
+    cp: string;
+    resultado: ResultadoCp;
   } | null>(null);
+  const [insertandoCorreoEsim, setInsertandoCorreoEsim] = useState(false);
+  const [resultadoCorreoEsim, setResultadoCorreoEsim] =
+    useState<ResultadoInsercion | null>(null);
   const [copiadoDato, setCopiadoDato] = useState<string | null>(null);
 
   const listaMensajes = useRef<HTMLDivElement>(null);
@@ -105,17 +141,131 @@ export function VistaChat() {
   const contactId = estado?.chat?.contactId ?? null;
   const estadoChat = perfil?.state ?? null;
   const capturadosActuales = estadoChat?.captured ?? {};
+  const correoEsimInvalido =
+    estadoChat &&
+    esEsim(estadoChat) &&
+    estadoChat.captured.correo &&
+    !esCorreoEsimValido(estadoChat.captured.correo)
+      ? estadoChat.captured.correo
+      : null;
 
-  const detecciones = useMemo(
-    () => detectarEnMensajes(estado?.mensajes ?? [], estadoChat?.stepId ?? null),
-    [estado?.mensajes, estadoChat?.stepId],
+  // El CP solo aplica a entrega en CAC. En eSIM no se muestra nada de CAC,
+  // aunque quede una consulta anterior en memoria.
+  const necesitaCp = pideCodigoPostal(
+    estadoChat?.producto ?? null,
+    estadoChat?.modalidad ?? null,
   );
+  const resultadoCpVisible = necesitaCp ? resultadoCp : null;
+
+  useEffect(() => {
+    if (!necesitaCp) setResultadoCp(null);
+  }, [necesitaCp]);
+
+  const detecciones = useMemo(() => {
+    const paso = estadoChat?.stepId ?? null;
+    const mensajes = estado?.mensajes ?? [];
+    const comentarios = estado?.comentarios ?? [];
+    const deMensajes = detectarEnMensajes(mensajes, paso);
+    const deComentarios = [...comentarios]
+      .reverse()
+      .flatMap((texto) => detectarDatos(texto, { pasoActual: paso }));
+
+    const vistos = new Set(
+      deMensajes.map((deteccion) => `${deteccion.tipo}:${deteccion.valor}`),
+    );
+    const extras = deComentarios.filter((deteccion) => {
+      const clave = `${deteccion.tipo}:${deteccion.valor}`;
+      if (vistos.has(clave)) return false;
+      vistos.add(clave);
+      return true;
+    });
+
+    // El plan se busca contra la base editable, no con una lista fija.
+    const planesEncontrados = new Map<string, Plan>();
+    for (const texto of [
+      ...mensajes.map((mensaje) => mensaje.texto),
+      ...comentarios,
+    ]) {
+      for (const plan of detectarPlanes(texto, planes)) {
+        planesEncontrados.set(plan.id, plan);
+      }
+    }
+
+    const dePlanes: Deteccion[] = [...planesEncontrados.values()].map((plan) => ({
+      tipo: 'plan',
+      valor: plan.nombre,
+      contextual: false,
+    }));
+
+    return [...deMensajes, ...extras, ...dePlanes];
+  }, [estado?.mensajes, estado?.comentarios, estadoChat?.stepId, planes]);
 
   const hayNip = detecciones.some(
     (deteccion) => deteccion.tipo === 'nip' || deteccion.tipo === 'codigo',
   );
+  const hayDeteccionesPendientes =
+    deteccionesVisibles(
+      detecciones,
+      capturadosActuales,
+      estadoChat?.producto ?? null,
+      estadoChat?.branch ?? null,
+      estadoChat?.modalidad ?? null,
+    ).length > 0;
+  // Si ya hay datos personales en el chat, no se retrocede a la fase 1.
+  const hayDatosPersonalesDetectados = detecciones.some((deteccion) =>
+    ['curp', 'nombre', 'nacionalidad', 'fechaNacimiento', 'correo', 'cp'].includes(
+      deteccion.tipo,
+    ),
+  );
   const sugerenciaPaso = estadoChat ? sugerirPaso(estadoChat, { hayNip }) : null;
   const tipificacionFlujo = estadoChat ? tipificacionSugerida(estadoChat) : null;
+  // El comentario de CURP viene formateado del gobierno: se confirma solo.
+  const bloqueCurpDetectado = detecciones.find(
+    (deteccion) => deteccion.tipo === 'curp' && deteccion.bloqueCurp,
+  )?.bloqueCurp;
+
+  // Nacionalidad y fecha de nacimiento se guardan solas, sin pedir confirmar.
+  const nacionalidadDetectada = detecciones.find(
+    (deteccion) => deteccion.tipo === 'nacionalidad',
+  )?.valor;
+  const fechaNacimientoDetectada = detecciones.find(
+    (deteccion) => deteccion.tipo === 'fechaNacimiento',
+  )?.valor;
+
+  const nacionalidad =
+    estadoChat?.captured.nacionalidad ?? nacionalidadDetectada;
+  const fechaNacimiento =
+    estadoChat?.captured.fechaNacimiento ?? fechaNacimientoDetectada;
+  const extranjero = esExtranjero(nacionalidad);
+  const edad = fechaNacimiento ? edadDesdeTexto(fechaNacimiento) : null;
+  const menorEdad = edad !== null && edad < 18;
+  const identificacion = estadoChat?.captured.identificacion;
+  const sinIdentificacion = !extranjero && identificacion === 'ninguna';
+  const extranjeroSinResidencia = extranjero && identificacion === 'ninguna';
+  const extranjeroSoloResidencia = extranjero && identificacion === 'residencia';
+
+  const reglaExtranjero = reglas.find(
+    (regla) => regla.tipo === 'nacionalidad_extranjera',
+  );
+  const reglaMenor = reglas.find((regla) => regla.tipo === 'menor_edad');
+  const reglaTitular = reglas.find((regla) => regla.tipo === 'titular_distinto');
+  const reglaSinIdentificacion = reglas.find(
+    (regla) => regla.tipo === 'sin_identificacion',
+  );
+  const reglaAlterno = reglas.find((regla) => regla.tipo === 'titular_alterno');
+
+  const mensajeExtranjero =
+    reglaExtranjero?.mensaje.trim() || MENSAJE_EXTRANJERO;
+  const mensajeMenor = reglaMenor?.mensaje.trim() || MENSAJE_MENOR_EDAD;
+  const mensajeTitular = renderMensaje(
+    reglaTitular?.mensaje.trim() || MENSAJE_TITULAR_DISTINTO,
+    { nombreTitular: estadoChat?.captured.nombreTitular },
+  );
+  const mensajePasaporte =
+    reglaSinIdentificacion?.mensaje.trim() || MENSAJE_PASAPORTE;
+  const mensajeAlterno = reglaAlterno?.mensaje.trim() || MENSAJE_TITULAR_ALTERNO;
+
+  const mostrarTitular = estadoChat?.captured.titularDistinto === true;
 
   // Ajustes (privacidad y retención de la ficha).
   useEffect(() => {
@@ -143,6 +293,22 @@ export function VistaChat() {
       })
       .catch(() => {
         // Sin planes el selector queda vacío.
+      });
+
+    return () => {
+      activo = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let activo = true;
+
+    cargarReglas()
+      .then((cargadas) => {
+        if (activo) setReglas(cargadas.filter((regla) => regla.activa));
+      })
+      .catch(() => {
+        // Sin reglas se usan los mensajes por defecto.
       });
 
     return () => {
@@ -184,6 +350,102 @@ export function VistaChat() {
     });
   }, [perfil, ajustes]);
 
+  // El bloque de CURP pegado (comentario naranja) se confirma directamente:
+  // son datos del gobierno y no hace falta que el agente los revise uno por uno.
+  useEffect(() => {
+    if (!perfil || !bloqueCurpDetectado) return;
+
+    const actual = perfil.state.captured;
+    if (actual.curp && actual.curp !== bloqueCurpDetectado.curp) return;
+
+    const yaCompleto =
+      actual.curp === bloqueCurpDetectado.curp &&
+      Boolean(actual.nombreTitular) &&
+      (!bloqueCurpDetectado.nacionalidad || Boolean(actual.nacionalidad)) &&
+      (!bloqueCurpDetectado.fechaNacimiento || Boolean(actual.fechaNacimiento));
+    if (yaCompleto) return;
+
+    actualizarEstado((previo) => {
+      const previoCapturado = previo.captured;
+      if (previoCapturado.curp && previoCapturado.curp !== bloqueCurpDetectado.curp) {
+        return previo;
+      }
+
+      const captured = { ...previoCapturado, curp: bloqueCurpDetectado.curp };
+
+      if (!captured.nombreTitular) {
+        captured.nombreTitular = bloqueCurpDetectado.nombreCompleto;
+      }
+      if (bloqueCurpDetectado.nacionalidad && !captured.nacionalidad) {
+        captured.nacionalidad = bloqueCurpDetectado.nacionalidad;
+      }
+      if (bloqueCurpDetectado.fechaNacimiento && !captured.fechaNacimiento) {
+        captured.fechaNacimiento = bloqueCurpDetectado.fechaNacimiento;
+      }
+
+      // Igual que al confirmar a mano: el paso actual sigue a los datos capturados.
+      const siguiente: ChatState = { ...previo, captured };
+      const sugerido = sugerirPaso(siguiente);
+
+      return sugerido ? { ...siguiente, stepId: sugerido } : siguiente;
+    });
+  }, [perfil, bloqueCurpDetectado]);
+
+  // Nacionalidad y fecha de nacimiento del bloque de CURP se guardan solas:
+  // solo sirven para avisar de extranjeros y de menores de edad. Si no aplica
+  // ninguna regla, el panel queda callado.
+  useEffect(() => {
+    if (!perfil) return;
+
+    const actual = perfil.state.captured;
+    const faltaNacionalidad =
+      Boolean(nacionalidadDetectada) &&
+      actual.nacionalidad !== nacionalidadDetectada;
+    const faltaFecha =
+      Boolean(fechaNacimientoDetectada) &&
+      actual.fechaNacimiento !== fechaNacimientoDetectada;
+    if (!faltaNacionalidad && !faltaFecha) return;
+
+    actualizarEstado((previo) => {
+      const captured = { ...previo.captured };
+      if (nacionalidadDetectada) captured.nacionalidad = nacionalidadDetectada;
+      if (fechaNacimientoDetectada) {
+        captured.fechaNacimiento = fechaNacimientoDetectada;
+      }
+      return { ...previo, captured };
+    });
+  }, [perfil, nacionalidadDetectada, fechaNacimientoDetectada]);
+
+  // Corrige fichas viejas que quedaron en datos personales con solo producto y DN.
+  useEffect(() => {
+    if (!perfil || hayDatosPersonalesDetectados) return;
+    if (!PASOS_DE_DATOS.has(perfil.state.stepId)) return;
+    if (solicitudPortabilidadPendiente(perfil.state) !== 'p_linea_activa') return;
+
+    actualizarEstado((previo) =>
+      previo.stepId === 'p_linea_activa'
+        ? previo
+        : { ...previo, stepId: 'p_linea_activa' },
+    );
+  }, [perfil, hayDatosPersonalesDetectados]);
+
+  // Los datos ya confirmados mandan: si la ficha quedó en fase 1 pero ya hay
+  // datos personales capturados, el paso se sincroniza solo y no se vuelve a
+  // pedir la línea activa ni el NIP.
+  useEffect(() => {
+    if (!perfil || !PASOS_FASE1.has(perfil.state.stepId)) return;
+
+    const sugerido = pasoPorDatosCapturados(perfil.state);
+    if (!sugerido || sugerido === perfil.state.stepId) return;
+
+    actualizarEstado((previo) => {
+      const siguiente = pasoPorDatosCapturados(previo);
+      return siguiente && siguiente !== previo.stepId
+        ? { ...previo, stepId: siguiente }
+        : previo;
+    });
+  }, [perfil]);
+
   // Al cambiar de chat se limpia el borrador y se descarta una sugerencia en curso.
   useEffect(() => {
     if (contactId === contactoActual) return;
@@ -192,16 +454,18 @@ export function VistaChat() {
     setSugiriendo(false);
     setSegundos(0);
     setBorrador('');
+    setInstruccionIA('');
     setSugerencia(null);
     setErrorSugerencia(null);
     setResultado(null);
     setConsultandoCurp(null);
     setRecargandoCurp(false);
-    setAvisoRecarga(null);
-    setResultadoCurp(null);
     setCopiadoDato(null);
     setCopiadoTexto(null);
   }, [contactId, contactoActual]);
+
+  // Escritura de Producto desactivada a pedido (2026-11-25). El escritor
+  // seguro queda en `src/content/campoProducto.ts` para una futura reactivación.
 
   // Cronómetro mientras el modelo genera.
   useEffect(() => {
@@ -265,22 +529,6 @@ export function VistaChat() {
       .catch(() => {});
   }
 
-  async function enfocar() {
-    try {
-      const enfocada: unknown = await browser.runtime.sendMessage({
-        tipo: 'panel:enfocarPestana',
-      });
-      if (enfocada !== true) {
-        setResultado({
-          ok: false,
-          motivo: 'No se encontró la pestaña de Respond.io para enfocar.',
-        });
-      }
-    } catch {
-      setResultado({ ok: false, motivo: 'No se pudo comunicar con la extensión.' });
-    }
-  }
-
   async function sugerir() {
     if (!estado) return;
 
@@ -301,8 +549,10 @@ export function VistaChat() {
         sesion: estado.chat?.contactId ?? 'sin-contacto',
         solicitudId,
         pasoActual: estadoChat?.stepId,
+        producto: estadoChat?.producto,
         datosCapturados: estadoChat?.captured,
         fichaCliente: perfil ? textoFichaParaPrompt(perfil) : undefined,
+        instruccion: instruccionIA.trim() || undefined,
       });
 
       // Si se cambió de chat mientras tanto, se descarta la respuesta.
@@ -347,6 +597,34 @@ export function VistaChat() {
     );
   }
 
+  /** Sincroniza la etiqueta visible del campo Producto con el estado. */
+  function conEtiquetaProducto(estado: ChatState): ChatState {
+    const etiqueta = etiquetaProducto(estado, planes);
+    if (!etiqueta) return estado;
+    return {
+      ...estado,
+      captured: { ...estado.captured, productoTexto: etiqueta },
+    };
+  }
+
+  /** Aplica el plan elegido y, si corresponde, también el tipo de producto. */
+  function conPlanElegido(estado: ChatState, planElegido: string): ChatState {
+    let siguiente: ChatState = {
+      ...estado,
+      captured: { ...estado.captured, planElegido },
+    };
+
+    const plan = buscarPlan(planElegido, planes);
+    if (planElegido.trim().toLowerCase() === 'prepago') {
+      // La variante de prepago la decide la rama ya confirmada.
+      siguiente = cambiarProducto(siguiente, 'prepago_porta');
+    } else if (plan?.tipo) {
+      siguiente = cambiarProducto(siguiente, plan.tipo);
+    }
+
+    return conEtiquetaProducto(siguiente);
+  }
+
   function actualizarEstado(mutador: (estado: ChatState) => ChatState) {
     setPerfil((previo) => {
       if (!previo) return previo;
@@ -377,21 +655,88 @@ export function VistaChat() {
   }
 
   function confirmarDeteccion(deteccion: Deteccion, claveForzada?: ClaveCapturada) {
+    // "Recarga/recargas" detecta prepago; se puede cambiar a prepago eSIM después.
+    if (deteccion.tipo === 'prepago') {
+      actualizarEstado((previo) => {
+        let siguiente = cambiarProducto(previo, 'prepago_porta');
+        siguiente = siguiente.captured.planElegido
+          ? conEtiquetaProducto(siguiente)
+          : conPlanElegido(siguiente, 'Prepago');
+        const sugerido = sugerirPaso(siguiente);
+        return sugerido ? { ...siguiente, stepId: sugerido } : siguiente;
+      });
+      return;
+    }
+
+    if (deteccion.tipo === 'plan') {
+      actualizarEstado((previo) => {
+        const siguiente = conPlanElegido(previo, deteccion.valor);
+        const sugerido = sugerirPaso(siguiente);
+        return sugerido ? { ...siguiente, stepId: sugerido } : siguiente;
+      });
+      return;
+    }
+
+    if (deteccion.tipo === 'linea_nueva') {
+      actualizarEstado((previo) => {
+        // `cambiarRama` ajusta sola la variante de prepago si ya estaba marcada.
+        const siguiente = conEtiquetaProducto(cambiarRama(previo, 'linea_nueva'));
+        const sugerido = sugerirPaso(siguiente);
+        return sugerido ? { ...siguiente, stepId: sugerido } : siguiente;
+      });
+      return;
+    }
+
+    if (deteccion.tipo === 'esim' || deteccion.tipo === 'cac') {
+      actualizarEstado((previo) => {
+        const siguiente = conEtiquetaProducto(
+          cambiarModalidad(previo, deteccion.tipo === 'esim' ? 'esim' : 'cac'),
+        );
+        const sugerido = sugerirPaso(siguiente);
+        return sugerido ? { ...siguiente, stepId: sugerido } : siguiente;
+      });
+      return;
+    }
+
     const clave = claveForzada ?? CLAVE_POR_TIPO[deteccion.tipo];
     if (!clave) return;
 
+    // Si se confirma una CURP de un bloque formateado, se guardan todos sus datos.
+    const bloque =
+      deteccion.tipo === 'curp' && !claveForzada ? deteccion.bloqueCurp : undefined;
+
     actualizarEstado((previo) => {
-      const conDato = {
-        ...previo,
-        captured: { ...previo.captured, [clave]: deteccion.valor },
-      };
+      const captured = { ...previo.captured, [clave]: deteccion.valor };
+
+      if (bloque) {
+        captured.curp = bloque.curp;
+        captured.nombreTitular = bloque.nombreCompleto;
+        if (bloque.nacionalidad) captured.nacionalidad = bloque.nacionalidad;
+        if (bloque.fechaNacimiento) {
+          captured.fechaNacimiento = bloque.fechaNacimiento;
+        }
+      }
+
+      // Tener el NIP implica que la línea está activa.
+      if (
+        (deteccion.tipo === 'nip' || deteccion.tipo === 'codigo') &&
+        (previo.branch === 'portabilidad' || previo.producto === 'prepago_porta')
+      ) {
+        captured.lineaActiva = true;
+      }
+
+      const conDato: ChatState =
+        clave === 'dn' && previo.branch !== 'linea_nueva'
+          ? { ...previo, captured, branch: 'portabilidad' }
+          : { ...previo, captured };
 
       // Al confirmar un dato, avanza solo si el flujo ya lo pedía.
-      const sugerido = sugerirPaso(conDato, {
+      const conEtiqueta = conEtiquetaProducto(conDato);
+      const sugerido = sugerirPaso(conEtiqueta, {
         hayNip: deteccion.tipo === 'nip' || deteccion.tipo === 'codigo',
       });
 
-      return sugerido ? { ...conDato, stepId: sugerido } : conDato;
+      return sugerido ? { ...conEtiqueta, stepId: sugerido } : conEtiqueta;
     });
   }
 
@@ -399,19 +744,31 @@ export function VistaChat() {
     actualizarEstado((previo) => cambiarPaso(previo, pasoId));
   }
 
-  function manejarCambioRama(rama: Rama | null) {
-    actualizarEstado((previo) => cambiarRama(previo, rama));
-  }
-
   function manejarTransicion(transicion: Transicion) {
-    actualizarEstado((previo) => aplicarTransicion(previo, transicion));
+    actualizarEstado((previo) =>
+      conEtiquetaProducto(aplicarTransicion(previo, transicion)),
+    );
   }
 
   function cambiarPlan(planElegido: string) {
     actualizarEstado((previo) => {
+      if (!planElegido) {
+        const captured = { ...previo.captured };
+        delete captured.planElegido;
+        return { ...previo, captured };
+      }
+
+      const siguiente = conPlanElegido(previo, planElegido);
+      const sugerido = sugerirPaso(siguiente);
+      return sugerido ? { ...siguiente, stepId: sugerido } : siguiente;
+    });
+  }
+
+  function cambiarProductoTexto(texto: string) {
+    actualizarEstado((previo) => {
       const captured = { ...previo.captured };
-      if (planElegido) captured.planElegido = planElegido;
-      else delete captured.planElegido;
+      if (texto.trim()) captured.productoTexto = texto;
+      else delete captured.productoTexto;
 
       return { ...previo, captured };
     });
@@ -487,10 +844,9 @@ export function VistaChat() {
   }
 
   async function actualizarResumen(incluirBorrador = false) {
-    if (!perfil || !estado) return;
+    if (!perfil || !estado || resumiendo) return;
 
     setResumiendo(true);
-    setErrorResumen(null);
 
     const mensajes =
       incluirBorrador && borrador.trim()
@@ -520,12 +876,10 @@ export function VistaChat() {
             resumen: respuesta.resumen,
             resumenActualizadoEn: new Date().toISOString(),
           });
-        } else {
-          setErrorResumen(respuesta.motivo);
         }
       }
     } catch {
-      setErrorResumen('No se pudo actualizar el resumen.');
+      // El resumen es interno; si falla, no bloquea la venta.
     } finally {
       setResumiendo(false);
     }
@@ -543,57 +897,65 @@ export function VistaChat() {
 
   async function recargarCurp() {
     setRecargandoCurp(true);
-    setAvisoRecarga(null);
 
     try {
-      const respuesta: unknown = await browser.runtime.sendMessage({
-        tipo: 'panel:recargarCurp',
-      });
-
-      if (esResultadoRecarga(respuesta)) {
-        if (respuesta.ok) {
-          setAvisoRecarga({ ok: true, texto: 'Página de gob.mx recargada.' });
-        } else {
-          setAvisoRecarga({ ok: false, texto: respuesta.motivo });
-        }
-      } else {
-        setAvisoRecarga({
-          ok: false,
-          texto: 'No se pudo recargar la página de CURP.',
-        });
-      }
+      await browser.runtime.sendMessage({ tipo: 'panel:recargarCurp' });
     } catch {
-      setAvisoRecarga({
-        ok: false,
-        texto: 'No se pudo comunicar con la extensión.',
-      });
+      // El resultado se revisa en la pestaña de gob.mx.
     } finally {
       setRecargandoCurp(false);
     }
   }
 
-  async function consultarCurp(curp: string) {    setConsultandoCurp(curp);
-    setResultadoCurp(null);
+  async function consultarCurp(curp: string) {
+    setConsultandoCurp(curp);
 
     try {
-      const respuesta: unknown = await browser.runtime.sendMessage({
+      await browser.runtime.sendMessage({
         tipo: 'panel:consultarCurp',
         curp,
       });
+    } catch {
+      // El resultado se revisa en la pestaña de gob.mx.
+    } finally {
+      setConsultandoCurp(null);
+    }
+  }
 
-      setResultadoCurp({
-        curp,
-        resultado: esResultadoCurp(respuesta)
+  async function consultarCp(cp: string) {
+    setConsultandoCp(cp);
+    setResultadoCp(null);
+
+    try {
+      const respuesta: unknown = await browser.runtime.sendMessage({
+        tipo: 'panel:consultarCp',
+        cp,
+      });
+
+      setResultadoCp({
+        cp,
+        resultado: esResultadoCp(respuesta)
           ? respuesta
           : { ok: false, motivo: 'Respuesta inesperada de la extensión.' },
       });
     } catch {
-      setResultadoCurp({
-        curp,
+      setResultadoCp({
+        cp,
         resultado: { ok: false, motivo: 'No se pudo comunicar con la extensión.' },
       });
     } finally {
-      setConsultandoCurp(null);
+      setConsultandoCp(null);
+    }
+  }
+
+  async function insertarCorreoEsim() {
+    setInsertandoCorreoEsim(true);
+    setResultadoCorreoEsim(null);
+
+    try {
+      setResultadoCorreoEsim(await insertarEnRespondio(MENSAJE_CORREO_ESIM));
+    } finally {
+      setInsertandoCorreoEsim(false);
     }
   }
 
@@ -634,11 +996,39 @@ export function VistaChat() {
   }
 
   if (!estadoPanel.esRespondio) {
+    const secciones: { id: SeccionSinRespondio; nombre: string }[] = [
+      { id: 'planes', nombre: 'Planes y ofertas' },
+      { id: 'reglas', nombre: 'Reglas' },
+      { id: 'faq', nombre: 'FAQ' },
+      { id: 'clientes', nombre: 'Clientes' },
+      { id: 'ajustes', nombre: 'Ajustes' },
+    ];
+
     return (
       <section className="tarjeta">
-        <h2>Chat actual</h2>
+        <h2>Respond.io no está abierto</h2>
         <p className="vacio">
-          Abrí Respond.io en la pestaña activa. El panel muestra el chat que estás mirando.
+          El <strong>Chat en vivo</strong> necesita Respond.io para leer mensajes e
+          insertar respuestas. El resto de la extensión funciona sin abrirlo.
+        </p>
+
+        {onIrASeccion && (
+          <div className="acciones-formulario">
+            {secciones.map((seccion) => (
+              <button
+                key={seccion.id}
+                type="button"
+                className="boton boton--chico"
+                onClick={() => onIrASeccion(seccion.id)}
+              >
+                {seccion.nombre}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <p className="campo__ayuda">
+          Cuando abras Respond.io en una pestaña, volvé a Chat y el panel se conecta solo.
         </p>
       </section>
     );
@@ -667,17 +1057,13 @@ export function VistaChat() {
           perfil={perfil}
           nombreChat={estado.chat?.nombre ?? ''}
           cantidadMensajes={estado.mensajes.length}
-          esPestanaActiva={estadoPanel.esPestanaActiva}
-          resumiendo={resumiendo}
-          errorResumen={errorResumen}
           planes={planes}
-          onEnfocar={() => void enfocar()}
           onActualizar={actualizar}
           onAgregarNota={agregarNota}
           onEditarNota={editarNota}
           onBorrarNota={borrarNota}
           onCambiarPlan={cambiarPlan}
-          onActualizarResumen={() => void actualizarResumen()}
+          onCambiarProductoTexto={cambiarProductoTexto}
           onOlvidar={olvidarCliente}
         />
       ) : (
@@ -689,11 +1075,6 @@ export function VistaChat() {
             </p>
           </div>
           <div className="chat-acciones">
-            {!estadoPanel.esPestanaActiva && (
-              <button type="button" className="boton-icono" onClick={() => void enfocar()}>
-                Ir a Respond.io
-              </button>
-            )}
             <button type="button" className="boton-icono" onClick={actualizar}>
               Actualizar
             </button>
@@ -701,42 +1082,148 @@ export function VistaChat() {
         </section>
       )}
 
-      <section className="tarjeta">
-        <h2>Datos detectados</h2>
-        <DatosDetectados
-          detecciones={detecciones}
-          capturados={capturadosActuales}
-          consultandoCurp={consultandoCurp}
-          recargandoCurp={recargandoCurp}
-          resultadoCurp={resultadoCurp}
-          avisoRecarga={avisoRecarga}
-          copiado={copiadoDato}
-          onConfirmar={confirmarDeteccion}
-          onCopiar={(texto) => void copiarDato(texto)}
-          onConsultarCurp={(curp) => void consultarCurp(curp)}
-          onRecargarCurp={() => void recargarCurp()}
+      {(hayDeteccionesPendientes || resultadoCpVisible) && (
+        <section className="tarjeta">
+          <h2>Datos detectados</h2>
+          <DatosDetectados
+            detecciones={detecciones}
+            capturados={capturadosActuales}
+            producto={estadoChat?.producto ?? null}
+            rama={estadoChat?.branch ?? null}
+            modalidad={estadoChat?.modalidad ?? null}
+            consultandoCurp={consultandoCurp}
+            recargandoCurp={recargandoCurp}
+            consultandoCp={consultandoCp}
+            resultadoCp={resultadoCpVisible}
+            copiado={copiadoDato}
+            onConfirmar={confirmarDeteccion}
+            onCopiar={(texto) => void copiarDato(texto)}
+            onConsultarCurp={(curp) => void consultarCurp(curp)}
+            onRecargarCurp={() => void recargarCurp()}
+            onConsultarCp={(cp) => void consultarCp(cp)}
+          />
+        </section>
+      )}
+
+      {extranjero && (
+        <AvisoRegla
+          titulo="Tarjeta de Residencia Permanente"
+          detalle={`Nacionalidad: ${nacionalidad}. Preguntá si cuenta con la tarjeta. Si no, ofrecé titular alterno (solo CAC).`}
+          mensaje={mensajeExtranjero}
+          onInsertarMensaje={insertarEnRespondio}
         />
-      </section>
+      )}
+
+      {extranjero && identificacion !== 'residencia_pasaporte' && (
+        <AvisoRegla
+          titulo="Pasaporte (extranjero)"
+          detalle="Si cuenta con pasaporte puede eSIM; si no, solo CAC."
+          mensaje={mensajePasaporte}
+          onInsertarMensaje={insertarEnRespondio}
+        />
+      )}
+
+      {extranjeroSoloResidencia && (
+        <section className="tarjeta">
+          <h2>Extranjero sin pasaporte: solo CAC</h2>
+          <p className="aviso aviso--error">
+            Con solo Tarjeta de Residencia Permanente puede continuar, pero únicamente
+            con SIM física en un Centro de Atención. Para eSIM necesita pasaporte
+            original y vigente.
+          </p>
+        </section>
+      )}
+
+      {sinIdentificacion && (
+        <AvisoRegla
+          titulo="Sin INE: pasaporte"
+          detalle="Preguntá si cuenta con pasaporte original y vigente. Si tampoco tiene, ofrecé titular alterno (solo CAC)."
+          mensaje={mensajePasaporte}
+          onInsertarMensaje={insertarEnRespondio}
+        />
+      )}
+
+      {(sinIdentificacion || extranjeroSinResidencia) && (
+        <AvisoRegla
+          titulo="Ofrecer titular alterno (solo CAC)"
+          detalle="No hay documentos para el titular. Ofrecé el proceso a nombre de un familiar o amigo; el titular alterno debe estar de acuerdo y recoger la SIM con INE o pasaporte."
+          mensaje={mensajeAlterno}
+          onInsertarMensaje={insertarEnRespondio}
+        />
+      )}
+
+      {menorEdad && (
+        <AvisoRegla
+          titulo="Menor de edad"
+          detalle={`Fecha de nacimiento: ${fechaNacimiento} (${edad} años). No se puede vender a menores de edad; ofrecer continuar a nombre de un tutor.`}
+          mensaje={mensajeMenor}
+          onInsertarMensaje={insertarEnRespondio}
+        />
+      )}
+
+      {mostrarTitular && (
+        <AvisoRegla
+          titulo="Titular distinto / tutor"
+          detalle="La línea queda a nombre de otra persona. Incluí siempre la frase de presencia y consentimiento."
+          mensaje={mensajeTitular}
+          onInsertarMensaje={insertarEnRespondio}
+        />
+      )}
 
       {estadoChat && (
         <>
           <DatosLinea
             key={`linea-${estadoChat.contactId}`}
-            capturados={estadoChat.captured}
-            lineaNueva={estadoChat.branch === 'linea_nueva'}
+            estado={estadoChat}
+            onCambiarPaso={manejarCambioPaso}
             onInsertarMensaje={insertarEnRespondio}
           />
         </>
       )}
 
+      {correoEsimInvalido && (
+        <section className="tarjeta">
+          <h2>Correo incompatible con eSIM</h2>
+          <p className="aviso aviso--error">
+            El correo <strong>{correoEsimInvalido}</strong> no es Gmail ni iCloud. La
+            eSIM solo se puede enviar a esos dominios.
+          </p>
+
+          <div className="acciones-formulario">
+            <button
+              type="button"
+              className="boton boton--chico"
+              onClick={() => void insertarCorreoEsim()}
+              disabled={insertandoCorreoEsim}
+            >
+              {insertandoCorreoEsim
+                ? 'Insertando…'
+                : 'Insertar mensaje pidiendo correo'}
+            </button>
+          </div>
+
+          {resultadoCorreoEsim && (
+            <p
+              className={`aviso ${
+                resultadoCorreoEsim.ok ? 'aviso--ok' : 'aviso--error'
+              }`}
+            >
+              {resultadoCorreoEsim.ok
+                ? 'Mensaje insertado en Respond.io. No se envió.'
+                : resultadoCorreoEsim.motivo}
+            </p>
+          )}
+        </section>
+      )}
+
       {estadoChat ? (
         <PasoFlujo
           estado={estadoChat}
+          planes={planes}
           sugerencia={sugerenciaPaso}
           tipificacion={tipificacionFlujo}
           copiado={copiadoTexto}
           onCambiarPaso={manejarCambioPaso}
-          onCambiarRama={manejarCambioRama}
           onAplicarTransicion={manejarTransicion}
           onUsarSugerencia={usarSugerencia}
           onCopiar={(texto) => void copiarTexto(texto)}
@@ -782,6 +1269,32 @@ export function VistaChat() {
             {errorSugerencia}
           </p>
         )}
+
+        <div className="campo">
+          <label htmlFor="instruccion-ia">Instrucción para la IA (opcional)</label>
+          <textarea
+            id="instruccion-ia"
+            rows={3}
+            value={instruccionIA}
+            disabled={sugiriendo}
+            onChange={(evento) => setInstruccionIA(evento.target.value)}
+            placeholder="Ej. Respondé en tono informal, ofrecé el PRO 30 y no menciones el PRO 20. Decile que puede pagar con tarjeta."
+          />
+          <div className="acciones-formulario">
+            <button
+              type="button"
+              className="boton-icono"
+              onClick={() => setInstruccionIA('')}
+              disabled={!instruccionIA || sugiriendo}
+            >
+              Limpiar instrucción
+            </button>
+          </div>
+          <p className="campo__ayuda">
+            Se usa solo para esta sugerencia; no se envía al cliente y se limpia al
+            cambiar de chat. No puede contradecir precios, reglas ni privacidad.
+          </p>
+        </div>
 
         <div className="campo">
           <label htmlFor="borrador">Borrador editable</label>

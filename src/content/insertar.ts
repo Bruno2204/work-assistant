@@ -102,7 +102,7 @@ export async function insertarTextoEnCompositor(
     return {
       ok: false,
       motivo:
-        'No se pudo escribir en el cuadro de Respond.io. Probá con "Ir a Respond.io" (traer la ventana al frente) y reintentá.',
+        'No se pudo escribir en el cuadro de Respond.io. Traé la ventana de Respond.io al frente y reintentá.',
     };
   }
 

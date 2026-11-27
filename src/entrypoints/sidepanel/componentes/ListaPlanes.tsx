@@ -1,6 +1,13 @@
 import { useRef } from 'react';
-import type { Plan } from '@/lib/types';
+import { nombreVisiblePlan } from '@/lib/planes';
+import type { Plan, Producto } from '@/lib/types';
 import { formatearFecha } from '../formato';
+
+const ETIQUETAS_TIPO: Record<Producto, string> = {
+  pospago: 'Pospago',
+  prepago_porta: 'Prepago porta',
+  prepago_nueva_esim: 'Prepago eSIM',
+};
 
 type Props = {
   planes: Plan[];
@@ -80,7 +87,10 @@ export function ListaPlanes({
               className={`plan${plan.activo ? '' : ' plan--inactivo'}`}
             >
               <div className="plan__cabecera">
-                <h2 className="plan__nombre">{plan.nombre}</h2>
+                <h2 className="plan__nombre">{nombreVisiblePlan(plan.nombre)}</h2>
+                <span className="insignia">
+                  {ETIQUETAS_TIPO[plan.tipo ?? 'pospago']}
+                </span>
                 <span
                   className={`insignia${plan.activo ? ' insignia--activo' : ' insignia--inactivo'}`}
                 >

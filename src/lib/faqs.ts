@@ -1,7 +1,10 @@
 import { browser } from 'wxt/browser';
+import semilla from '../../json/respuestas_guardadas.json';
 import type { FaqItem } from './types';
 
 const CLAVE_FAQS = 'faqs:v1';
+/** Huella de la última semilla fusionada, para no resucitar FAQ borradas. */
+const CLAVE_SEMILLA_FAQS = 'faqs:semilla';
 
 /** claves de shortcuts.json que no son respuestas al cliente. */
 const CLAVES_PLANES = /^(?:\/|\/\*|\/\/)/;
@@ -222,10 +225,63 @@ export function faqsParaPrompt(faqs: FaqItem[]): string {
     .join('\n\n');
 }
 
+/** Huella del JSON versionado: cambia solo cuando cambia la semilla. */
+function huellaSemilla(): string {
+  const texto = JSON.stringify(semilla);
+  let hash = 0;
+  for (let indice = 0; indice < texto.length; indice += 1) {
+    hash = (hash * 31 + texto.charCodeAt(indice)) | 0;
+  }
+  return `${semilla.version}:${hash}`;
+}
+
+function faqsDeSemilla(): FaqItem[] {
+  return parsearFaqs(JSON.stringify(semilla)).faqs;
+}
+
+/** Suma las FAQ nuevas de la semilla sin pisar las editadas en el panel. */
+export function agregarFaqsNuevas(
+  existentes: FaqItem[],
+  nuevas: FaqItem[],
+): FaqItem[] {
+  const ids = new Set(existentes.map((faq) => faq.id));
+  const faltantes = nuevas.filter((faq) => !ids.has(faq.id));
+  return faltantes.length > 0 ? [...existentes, ...faltantes] : existentes;
+}
+
+/**
+ * Lee las FAQ de `chrome.storage.local`.
+ * La primera vez siembra `json/respuestas_guardadas.json`; cuando la semilla
+ * cambia, agrega solo las FAQ nuevas sin pisar las ediciones del panel.
+ */
 export async function cargarFaqs(): Promise<FaqItem[]> {
-  const datos = await browser.storage.local.get(CLAVE_FAQS);
-  const valor: unknown = datos[CLAVE_FAQS];
-  return Array.isArray(valor) ? (valor as FaqItem[]) : [];
+  const datos = await browser.storage.local.get([CLAVE_FAQS, CLAVE_SEMILLA_FAQS]);
+  const guardadas: unknown = datos[CLAVE_FAQS];
+  const huella = huellaSemilla();
+  const semillaActual = faqsDeSemilla();
+
+  if (guardadas === undefined) {
+    await guardarFaqs(semillaActual);
+    await browser.storage.local.set({ [CLAVE_SEMILLA_FAQS]: huella });
+    return semillaActual;
+  }
+
+  if (!Array.isArray(guardadas)) {
+    throw new Error(
+      'Las FAQ guardadas tienen un formato inesperado. Podés importar un respaldo o borrar los datos de la extensión.',
+    );
+  }
+
+  const existentes = guardadas as FaqItem[];
+
+  // Esta versión de la semilla ya se fusionó: se respeta lo que hay en el panel.
+  if (datos[CLAVE_SEMILLA_FAQS] === huella) return existentes;
+
+  const combinadas = agregarFaqsNuevas(existentes, semillaActual);
+  if (combinadas !== existentes) await guardarFaqs(combinadas);
+  await browser.storage.local.set({ [CLAVE_SEMILLA_FAQS]: huella });
+
+  return combinadas;
 }
 
 export async function guardarFaqs(faqs: FaqItem[]): Promise<void> {

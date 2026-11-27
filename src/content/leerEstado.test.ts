@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { leerEstado, leerMensajes } from './leerEstado';
+import { leerComentarios, leerEstado, leerMensajes } from './leerEstado';
 
 function fila(
   id: string,
@@ -94,6 +94,28 @@ describe('leerEstado', () => {
     expect(leerEstado(doc).mensajes[0]!.texto).toBe('Respuesta del agente');
   });
 
+  it('no confunde la cita de una respuesta con el mensaje real', () => {
+    const doc = documento(
+      `<div class="message--item" data-id="m-20">
+        <div is-incoming="true" message-id="m-20" contact-id="585600441">
+          <div class="dls:bg-reply-to">
+            <div is-incoming="false" reply-format="true">
+              <div class="dls:whitespace-pre-wrap">Mensaje citado del agente</div>
+            </div>
+          </div>
+          <div class="dls:whitespace-pre-wrap">Respuesta real del cliente</div>
+        </div>
+      </div>`,
+    );
+
+    expect(leerEstado(doc).mensajes[0]).toEqual({
+      id: 'm-20',
+      direccion: 'entrante',
+      autor: 'cliente',
+      texto: 'Respuesta real del cliente',
+    });
+  });
+
   it('marca los mensajes sin texto como adjunto', () => {
     const doc = documento(
       `<div class="message--item" data-id="7">
@@ -102,6 +124,20 @@ describe('leerEstado', () => {
     );
 
     expect(leerEstado(doc).mensajes[0]!.texto).toBe('(adjunto)');
+  });
+
+  it('recupera el correo completo en un mensaje con enlace recortado', () => {
+    const doc = documento(
+      fila(
+        '8',
+        '<a href="mailto:yesenia.ramos292302@gmail.com" title="mailto:yesenia.ramos292302@gmail.com">yesenia.ramos292302@gma…</a>',
+        true,
+      ),
+    );
+
+    expect(leerEstado(doc).mensajes[0]!.texto).toBe(
+      'yesenia.ramos292302@gmail.com',
+    );
   });
 
   it('conserva solo los últimos 20 mensajes', () => {
@@ -114,6 +150,99 @@ describe('leerEstado', () => {
     expect(mensajes).toHaveLength(20);
     expect(mensajes[0]!.id).toBe('m-6');
     expect(mensajes.at(-1)!.id).toBe('m-25');
+  });
+
+  it('lee comentarios internos con el selector real y conserva los <br>', () => {
+    const comentarioCurp = `<div class="message--item" data-pw="outgoing-message">
+      <div data-pw="comment-bubble">
+        <span>
+          <div class="dls:max-w-sm dls:p-4">
+            <div>CURP: AOGN990212MMCRRN08<br>Nombre(s): NANCY PAOLA<br>Primer apellido: ARROYO<br>Segundo apellido: GUERRERO</div>
+          </div>
+        </span>
+      </div>
+    </div>`;
+
+    const comentarioNip = `<div class="message--item" data-pw="outgoing-message">
+      <div data-pw="comment-bubble"><div class="dls:max-w-sm">La nip esta vencida</div></div>
+    </div>`;
+
+    const doc = documento(
+      `${fila('1', 'Hola', true)}${comentarioCurp}${comentarioNip}`,
+    );
+
+    const estado = leerEstado(doc);
+
+    expect(estado.mensajes).toHaveLength(1);
+    expect(estado.comentarios).toHaveLength(2);
+    expect(estado.comentarios[0]).toContain(
+      'CURP: AOGN990212MMCRRN08\nNombre(s): NANCY PAOLA',
+    );
+    expect(estado.comentarios[1]).toBe('La nip esta vencida');
+  });
+
+  it('recupera el correo completo cuando Respond.io lo recorta en un enlace', () => {
+    const comentario = `<div class="message--item" data-pw="outgoing-message">
+      <div data-pw="comment-bubble">
+        <span>
+          <div class="dls:max-w-sm dls:p-4 dls:line-clamp-10">
+            <div><a href="mailto:yesenia.ramos292302@gmail.com" target="_blank" rel="noopener noreferrer" title="mailto:yesenia.ramos292302@gmail.com">yesenia.ramos292302@gma…</a><br> 8993048468</div>
+          </div>
+        </span>
+      </div>
+    </div>`;
+
+    const doc = documento(`${fila('1', 'Hola', true)}${comentario}`);
+    const comentarios = leerEstado(doc).comentarios;
+
+    expect(comentarios).toEqual([
+      'yesenia.ramos292302@gmail.com\n 8993048468',
+    ]);
+    expect(comentarios[0]).not.toContain('…');
+  });
+
+  it('lee solo los comentarios del hilo si el selector existe', () => {
+    const doc = documento(
+      `${fila('1', 'Hola', true)}
+       <div data-pw="comment-bubble"><div class="dls:max-w-sm">Comentario del hilo</div></div>
+       <aside><div>CURP: AOGN990212MMCRRN08
+Nombre(s): NANCY PAOLA
+Primer apellido: ARROYO</div></aside>`,
+    );
+
+    expect(leerComentarios(doc.querySelector('[data-pw="messages-thread-scroll"]'))).toEqual([
+      'Comentario del hilo',
+    ]);
+    expect(leerEstado(doc).comentarios).toEqual(['Comentario del hilo']);
+  });
+
+  it('detecta el bloque de CURP pegado fuera del hilo (comentarios)', () => {
+    const bloque = `CURP: AOGN990212MMCRRN08
+Nombre(s): NANCY PAOLA
+Primer apellido: ARROYO
+Segundo apellido: GUERRERO
+Entidad de nacimiento: MEXICO`;
+
+    const doc = documento(
+      `${fila('1', 'Hola', true)}
+       <aside class="comentarios"><div>${bloque}</div></aside>`,
+    );
+
+    expect(leerEstado(doc).comentarios).toHaveLength(1);
+    expect(leerEstado(doc).comentarios[0]).toContain('AOGN990212MMCRRN08');
+  });
+
+  it('detecta plantillas de línea pegadas en comentarios', () => {
+    const doc = documento(
+      `${fila('1', 'Hola', true)}
+       <aside><div>DN A PORTAR: 5512345678
+NIP: 1234
+CORREO: cliente@example.com
+CP: 06700</div></aside>`,
+    );
+
+    const comentarios = leerEstado(doc).comentarios;
+    expect(comentarios.some((texto) => texto.includes('DN A PORTAR'))).toBe(true);
   });
 
   it('avisa qué selector falta sin romper el resto', () => {

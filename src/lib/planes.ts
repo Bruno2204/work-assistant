@@ -1,4 +1,4 @@
-import type { Plan } from './types';
+import type { Plan, Producto } from './types';
 
 /**
  * Helpers puros del editor de planes: creación, duplicado, export/import.
@@ -22,6 +22,7 @@ export function crearPlanVacio(ahora: string = new Date().toISOString()): Plan {
   return {
     id: '',
     nombre: '',
+    tipo: 'pospago',
     precioPrimerMes: '',
     precioDespues: '',
     activo: true,
@@ -29,6 +30,74 @@ export function crearPlanVacio(ahora: string = new Date().toISOString()): Plan {
     notasInternas: '',
     actualizadoEn: ahora,
   };
+}
+
+function normalizarTextoPlan(texto: string): string {
+  return texto
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function escaparRegex(texto: string): string {
+  return texto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Variantes con las que el cliente puede nombrar un plan:
+ * "PRO 30", "PRO30", "PLAN PRO 30", "PRO 13" (para PRO 13 ILIMITADO).
+ * No se agregan números sueltos para no confundir precios o días.
+ */
+function variantesPlan(plan: Plan): string[] {
+  const nombre = normalizarTextoPlan(plan.nombre);
+  const sinPlan = nombre.replace(/^PLAN\s+/, '');
+  const id = normalizarTextoPlan(plan.id);
+  const variantes = new Set<string>([nombre, sinPlan, id]);
+
+  const pro = sinPlan.match(/^PRO\s+(.+)$/)?.[1];
+  if (pro) {
+    const numero = pro.match(/^(\d+)/)?.[1];
+    if (numero) {
+      variantes.add(`PRO ${numero}`);
+      variantes.add(`PRO${numero}`);
+      variantes.add(`PRO ${numero} ILIMITADO`);
+      variantes.add(`PRO${numero} ILIMITADO`);
+    } else {
+      variantes.add(sinPlan);
+      variantes.add(sinPlan.replace(/\s+/g, ''));
+    }
+  }
+
+  return [...variantes].filter((variante) => variante.length >= 4);
+}
+
+/** Planes mencionados en un texto, sin inventar: solo nombres/ids de la base. */
+export function detectarPlanes(texto: string, planes: Plan[]): Plan[] {
+  const normalizado = normalizarTextoPlan(texto);
+  const encontrados = new Map<string, Plan>();
+
+  for (const plan of planes) {
+    for (const variante of variantesPlan(plan)) {
+      const expresion = new RegExp(`\\b${escaparRegex(variante)}\\b`);
+      if (expresion.test(normalizado)) {
+        encontrados.set(plan.id, plan);
+        break;
+      }
+    }
+  }
+
+  return [...encontrados.values()];
+}
+
+/** "PLAN PRO 13 ILIMITADO" → "Pro 13 ILIMITADO" (solo para mostrar). */
+export function nombreVisiblePlan(nombre: string): string {
+  return nombre
+    .replace(/^PLAN\s+/i, '')
+    .replace(/\bPRO\b/gi, 'Pro')
+    .trim();
 }
 
 /** "PLAN PRO 20" → "plan-pro-20" (sin acentos ni signos). */
@@ -85,6 +154,17 @@ export function fusionarPlanes(existentes: Plan[], importados: Plan[]): Plan[] {
   return resultado;
 }
 
+/**
+ * Agrega las ofertas nuevas del seed que todavía no están guardadas, sin pisar
+ * las que el agente ya editó. Sirve para que las recargas aparezcan aunque el
+ * `chrome.storage.local` se haya sembrado antes de que existieran.
+ */
+export function agregarPlanesFaltantes(existentes: Plan[], semillas: Plan[]): Plan[] {
+  const ids = new Set(existentes.map((plan) => plan.id));
+  const faltantes = semillas.filter((plan) => !ids.has(plan.id));
+  return faltantes.length > 0 ? [...existentes, ...faltantes] : existentes;
+}
+
 export function exportarPlanesJSON(
   planes: Plan[],
   ahora: string = new Date().toISOString(),
@@ -107,12 +187,21 @@ function fechaISO(valor: unknown): string | null {
   return Number.isNaN(fecha.getTime()) ? null : fecha.toISOString();
 }
 
+function esProducto(valor: unknown): valor is Producto {
+  return (
+    valor === 'pospago' ||
+    valor === 'prepago_porta' ||
+    valor === 'prepago_nueva_esim'
+  );
+}
+
 /** Valida un plan ya guardado (para no romper la UI si el storage quedó raro). */
 export function esPlan(valor: unknown): valor is Plan {
   if (!esObjeto(valor)) return false;
   return (
     typeof valor.id === 'string' &&
     typeof valor.nombre === 'string' &&
+    (valor.tipo === undefined || esProducto(valor.tipo)) &&
     typeof valor.precioPrimerMes === 'string' &&
     typeof valor.precioDespues === 'string' &&
     typeof valor.activo === 'boolean' &&
@@ -175,10 +264,22 @@ function normalizarPlanImportado(
 
   const notas = texto(valor.notasInternas);
 
+  let tipo: Producto = 'pospago';
+  if (valor.tipo !== undefined) {
+    if (esProducto(valor.tipo)) {
+      tipo = valor.tipo;
+    } else {
+      advertencias.push(
+        `La oferta "${nombre}" traía un "tipo" inválido; se asumió pospago.`,
+      );
+    }
+  }
+
   return {
     plan: {
       id,
       nombre,
+      tipo,
       precioPrimerMes: texto(valor.precioPrimerMes) ?? '',
       precioDespues: texto(valor.precioDespues) ?? '',
       activo,

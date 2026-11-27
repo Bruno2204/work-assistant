@@ -220,7 +220,8 @@ export function Faqs() {
       </div>
 
       <p className="campo__ayuda">
-        Importá <strong>respuestas_guardadas.json</strong> (trae contexto). El
+        Las FAQ se cargan solas desde <strong>json/respuestas_guardadas.json</strong> al
+        instalar. Importá ese archivo solo para restaurar o actualizar desde un respaldo. El
         <strong> shortcuts.json</strong> crudo también se acepta, pero se importa sin contexto y
         se saltean planes y plantillas de registro.
       </p>
@@ -257,7 +258,7 @@ export function Faqs() {
         <section className="tarjeta">
           <p className="vacio">
             {faqs.length === 0
-              ? 'No hay FAQ cargadas. Importá el JSON para que la IA tenga contexto.'
+              ? 'No hay FAQ cargadas. Importá respuestas_guardadas.json para recuperarlas.'
               : 'Ninguna FAQ coincide con la búsqueda.'}
           </p>
         </section>

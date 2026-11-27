@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { NOMBRES_PRODUCTO, type Producto } from '@/lib/flujo';
 import type { Plan } from '@/lib/types';
 
 type Props = {
@@ -55,6 +56,24 @@ export function EditorPlan({ plan, esNuevo, onGuardar, onCancelar }: Props) {
           autoComplete="off"
         />
         {errores.nombre && <p className="campo__error">{errores.nombre}</p>}
+      </div>
+
+      <div className="campo">
+        <label htmlFor="plan-tipo">Tipo de oferta</label>
+        <select
+          id="plan-tipo"
+          value={borrador.tipo ?? 'pospago'}
+          onChange={(evento) => cambiar('tipo', evento.target.value as Producto)}
+        >
+          {(Object.keys(NOMBRES_PRODUCTO) as Producto[]).map((producto) => (
+            <option key={producto} value={producto}>
+              {NOMBRES_PRODUCTO[producto]}
+            </option>
+          ))}
+        </select>
+        <p className="campo__ayuda">
+          La IA solo recibe las ofertas que corresponden al producto del chat.
+        </p>
       </div>
 
       <div className="campos-fila">

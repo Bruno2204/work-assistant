@@ -91,18 +91,77 @@ describe('perfiles (IndexedDB)', () => {
           correo: 'a@b.com',
           cp: '06700',
           planElegido: 'PRO 20',
+          productoTexto: 'porta 30 eSIM',
           nip: '1234',
         },
       },
     });
 
     const filtrado = filtrarPerfil(perfil, false);
-    expect(filtrado.state.captured).toEqual({ planElegido: 'PRO 20' });
+    expect(filtrado.state.captured).toEqual({
+      planElegido: 'PRO 20',
+      productoTexto: 'porta 30 eSIM',
+      nip: '1234',
+    });
 
     const completo = filtrarPerfil(perfil, true);
     expect(completo.state.captured.curp).toBe('GODE561231HDFRRT09');
-    // El NIP nunca se persiste.
-    expect(completo.state.captured.nip).toBeUndefined();
+    // El NIP se conserva con el ajuste que sea.
+    expect(completo.state.captured.nip).toBe('1234');
+  });
+
+  it('mantiene los datos confirmados en memoria al cambiar de chat', async () => {
+    const perfil = perfilDe('memoria', {
+      state: {
+        ...crearEstadoChat('memoria'),
+        captured: {
+          curp: 'GODE561231HDFRRT09',
+          correo: 'a@b.com',
+          dn: '5512345678',
+          cp: '06700',
+          planElegido: 'PRO 20',
+          nip: '1234',
+        },
+      },
+    });
+
+    await guardarPerfil(perfil, { guardarDatosSensibles: false });
+
+    // En disco quedó la versión filtrada...
+    const [enDisco] = await listarPerfiles();
+    expect(enDisco!.state.captured.curp).toBeUndefined();
+    expect(enDisco!.state.captured.correo).toBeUndefined();
+
+    // ...pero al volver al chat se recuperan los datos confirmados en la sesión.
+    await cargarPerfil('otro-chat');
+    const recargado = await cargarPerfil('memoria');
+    expect(recargado.state.captured).toMatchObject({
+      curp: 'GODE561231HDFRRT09',
+      correo: 'a@b.com',
+      dn: '5512345678',
+      cp: '06700',
+      planElegido: 'PRO 20',
+      nip: '1234',
+    });
+
+    expect(enDisco!.state.captured.nip).toBe('1234');
+  });
+
+  it('olvidar un cliente borra también la caché de la sesión', async () => {
+    await guardarPerfil(
+      perfilDe('cache', {
+        state: {
+          ...crearEstadoChat('cache'),
+          captured: { curp: 'GODE561231HDFRRT09' },
+        },
+      }),
+      { guardarDatosSensibles: false },
+    );
+
+    await olvidarPerfil('cache');
+
+    const nuevo = await cargarPerfil('cache');
+    expect(nuevo.state.captured.curp).toBeUndefined();
   });
 
   it('exporta e importa fichas en JSON', async () => {

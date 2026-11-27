@@ -1,5 +1,15 @@
-import type { ChatState, Rama } from '@/lib/chat';
-import { GRUPOS_FLUJO, tituloPaso } from '@/lib/flujo';
+import type { ChatState } from '@/lib/chat';
+import { siguienteDiaEntrega } from '@/lib/fechaEntrega';
+import {
+  GRUPOS_FLUJO,
+  mensajesParaEstado,
+  nombrePlanParaCierre,
+  pasoPorId,
+  tituloPaso,
+  type VariablesMensaje,
+} from '@/lib/flujo';
+import { buscarPlan } from '@/lib/producto';
+import type { Plan } from '@/lib/types';
 import {
   esPasoOmitido,
   transicionesDe,
@@ -9,11 +19,11 @@ import type { Tipificacion } from '@/lib/tipificaciones';
 
 type Props = {
   estado: ChatState;
+  planes: Plan[];
   sugerencia: string | null;
   tipificacion: Tipificacion | null;
   copiado: string | null;
   onCambiarPaso: (pasoId: string) => void;
-  onCambiarRama: (rama: Rama | null) => void;
   onAplicarTransicion: (transicion: Transicion) => void;
   onUsarSugerencia: () => void;
   onCopiar: (texto: string) => void;
@@ -21,16 +31,35 @@ type Props = {
 
 export function PasoFlujo({
   estado,
+  planes,
   sugerencia,
   tipificacion,
   copiado,
   onCambiarPaso,
-  onCambiarRama,
   onAplicarTransicion,
   onUsarSugerencia,
   onCopiar,
 }: Props) {
-  const transiciones = transicionesDe(estado.stepId);
+  const transiciones = transicionesDe(estado.stepId, estado.producto);
+  const plan = buscarPlan(estado.captured.planElegido, planes);
+  const paso = pasoPorId(estado.stepId);
+
+  const variables: VariablesMensaje = {
+    plan: plan ? nombrePlanParaCierre(plan.nombre) : undefined,
+    nombreTitular: estado.captured.nombreTitular,
+    cuandoEntrega: siguienteDiaEntrega().cuandoEntrega,
+    bajaAutomatica: estado.branch === 'portabilidad',
+  };
+
+  // Un solo flujo: el mensaje cambia según producto, rama y entrega.
+  const mensajes =
+    estado.stepId === 'p_confirmo_plan' && plan
+      ? [{ texto: plan.textoCliente, etiqueta: 'Copiar oferta del plan' }]
+      : mensajesParaEstado(estado, variables);
+
+  const pasoActualVisible = GRUPOS_FLUJO.some((grupo) =>
+    grupo.pasos.some((item) => item.id === estado.stepId && !item.interno),
+  );
 
   return (
     <section className="tarjeta">
@@ -48,27 +77,6 @@ export function PasoFlujo({
       </div>
 
       <p className="chat-nombre">{tituloPaso(estado.stepId)}</p>
-      <p className="plan__meta">
-        Tipificación: <strong>{tipificacion ?? '—'}</strong>
-      </p>
-
-      <div className="campo">
-        <label htmlFor="rama-flujo">Rama</label>
-        <select
-          id="rama-flujo"
-          value={estado.branch ?? ''}
-          onChange={(evento) => {
-            const valor = evento.target.value;
-            onCambiarRama(
-              valor === 'portabilidad' || valor === 'linea_nueva' ? valor : null,
-            );
-          }}
-        >
-          <option value="">Sin definir</option>
-          <option value="portabilidad">Portabilidad</option>
-          <option value="linea_nueva">Línea nueva</option>
-        </select>
-      </div>
 
       <div className="campo">
         <label htmlFor="paso-flujo">Paso actual</label>
@@ -77,27 +85,57 @@ export function PasoFlujo({
           value={estado.stepId}
           onChange={(evento) => onCambiarPaso(evento.target.value)}
         >
+          {!pasoActualVisible && paso && (
+            <option value={paso.id}>{paso.titulo}</option>
+          )}
+
           {GRUPOS_FLUJO.map((grupo) => (
             <optgroup key={grupo.titulo} label={grupo.titulo}>
-              {grupo.pasos.map((paso) => (
-                <option key={paso.id} value={paso.id}>
-                  {paso.titulo}
-                  {esPasoOmitido(paso.id, estado.branch) ? ' · omitido' : ''}
-                </option>
-              ))}
+              {grupo.pasos
+                .filter((item) => !item.interno)
+                .map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.titulo}
+                    {esPasoOmitido(item.id, estado.branch, estado.producto)
+                      ? ' · omitido'
+                      : ''}
+                  </option>
+                ))}
             </optgroup>
           ))}
         </select>
-        <p className="campo__ayuda">
-          Podés mover el paso a mano en cualquier momento (override manual).
-        </p>
       </div>
 
-      {estado.branch === 'linea_nueva' && (
-        <p className="aviso aviso--info">
-          Línea nueva: se omiten DN, validación de línea activa y NIP.
-        </p>
-      )}
+      <div className="bloque-separado">
+        <p className="subtitulo">Mensajes del paso</p>
+
+        {mensajes.length === 0 ? (
+          <p className="campo__ayuda">
+            Este paso no tiene mensaje canónico. Redactá según la conversación.
+          </p>
+        ) : (
+          <>
+            <div className="acciones-formulario">
+              {mensajes.map((mensaje, indice) => (
+                <button
+                  key={`${estado.stepId}-${indice}`}
+                  type="button"
+                  className="boton boton--chico"
+                  onClick={() => onCopiar(mensaje.texto)}
+                  title={mensaje.texto}
+                >
+                  {copiado === mensaje.texto ? 'Copiado' : mensaje.etiqueta}
+                </button>
+              ))}
+            </div>
+
+            <p className="campo__ayuda">
+              Se copia al portapapeles. Pegalo en Respond.io y envialo vos. Si hay más
+              de un mensaje, copialos en orden.
+            </p>
+          </>
+        )}
+      </div>
 
       {transiciones.length > 0 && (
         <div className="transiciones">

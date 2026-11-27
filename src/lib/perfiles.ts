@@ -7,6 +7,8 @@ import {
   type NotaCliente,
 } from './chat';
 import { pasoPorId } from './flujo';
+import { esIdentificacion } from './identificacion';
+import { normalizarEstado } from './maquinaEstados';
 
 const NOMBRE_DB = 'asistente-movistar';
 const ALMACEN = 'clients';
@@ -22,6 +24,12 @@ interface EsquemaFichas extends DBSchema {
 
 let conexion: Promise<IDBPDatabase<EsquemaFichas>> | null = null;
 
+/**
+ * Caché en memoria del panel: conserva los datos confirmados al cambiar de chat
+ * aunque no se persistan en disco.
+ */
+const perfilesEnMemoria = new Map<string, ClientProfile>();
+
 function abrirBase(): Promise<IDBPDatabase<EsquemaFichas>> {
   conexion ??= openDB<EsquemaFichas>(NOMBRE_DB, VERSION, {
     upgrade(base) {
@@ -33,14 +41,16 @@ function abrirBase(): Promise<IDBPDatabase<EsquemaFichas>> {
   return conexion;
 }
 
-/** Solo se guarda el plan si los datos sensibles están desactivados (SPEC §4.5). */
+/**
+ * Si el ajuste está apagado, quita los datos sensibles (SPEC §4.5).
+ * El NIP se conserva siempre: el agente lo necesita al volver al chat y es el
+ * único dato que no se puede volver a detectar sin pedírselo al cliente.
+ */
 export function filtrarPerfil(
   perfil: ClientProfile,
   guardarDatosSensibles: boolean,
 ): ClientProfile {
   const capturados = { ...perfil.state.captured };
-  // El NIP nunca se persiste, con ningún ajuste.
-  delete capturados.nip;
 
   if (guardarDatosSensibles) {
     return { ...perfil, state: { ...perfil.state, captured: capturados } };
@@ -48,6 +58,17 @@ export function filtrarPerfil(
 
   const capturadosPermitidos: ClientProfile['state']['captured'] = {};
   if (capturados.planElegido) capturadosPermitidos.planElegido = capturados.planElegido;
+  if (capturados.lineaActiva) capturadosPermitidos.lineaActiva = true;
+  if (capturados.productoTexto) {
+    capturadosPermitidos.productoTexto = capturados.productoTexto;
+  }
+  if (capturados.titularDistinto) {
+    capturadosPermitidos.titularDistinto = true;
+  }
+  if (capturados.identificacion) {
+    capturadosPermitidos.identificacion = capturados.identificacion;
+  }
+  if (capturados.nip) capturadosPermitidos.nip = capturados.nip;
 
   return {
     ...perfil,
@@ -64,16 +85,40 @@ export async function cargarPerfil(
 ): Promise<ClientProfile> {
   const base = await abrirBase();
   const existente = await base.get(ALMACEN, contactId);
+  const enMemoria = perfilesEnMemoria.get(contactId);
   const ahora = new Date().toISOString();
+  const extra = nombreContacto ? { nombreContacto } : {};
 
   if (existente) {
-    const actualizado: ClientProfile = {
-      ...existente,
+    // La memoria de la sesión conserva lo confirmado aunque no se haya guardado.
+    const guardado = enMemoria ?? existente;
+    const resultado: ClientProfile = {
+      ...guardado,
+      state: normalizarEstado(guardado.state),
       ultimoContactoEn: ahora,
-      ...(nombreContacto ? { nombreContacto } : {}),
+      ...extra,
     };
-    await base.put(ALMACEN, actualizado);
-    return actualizado;
+    perfilesEnMemoria.set(contactId, resultado);
+
+    // Con caché no se toca el disco acá: la próxima escritura lo hace con el
+    // ajuste actual y sin pisar datos más nuevos.
+    if (!enMemoria) {
+      await base.put(ALMACEN, { ...existente, ultimoContactoEn: ahora, ...extra });
+    }
+
+    return resultado;
+  }
+
+  if (enMemoria) {
+    // Sin registro en disco: la próxima escritura lo guarda con el ajuste actual.
+    const resultado: ClientProfile = {
+      ...enMemoria,
+      state: normalizarEstado(enMemoria.state),
+      ultimoContactoEn: ahora,
+      ...extra,
+    };
+    perfilesEnMemoria.set(contactId, resultado);
+    return resultado;
   }
 
   const nuevo: ClientProfile = {
@@ -87,6 +132,7 @@ export async function cargarPerfil(
     ...(nombreContacto ? { nombreContacto } : {}),
   };
 
+  perfilesEnMemoria.set(contactId, nuevo);
   await base.put(ALMACEN, nuevo);
   return nuevo;
 }
@@ -95,6 +141,10 @@ export async function guardarPerfil(
   perfil: ClientProfile,
   opciones: { guardarDatosSensibles?: boolean } = {},
 ): Promise<void> {
+  // La caché de la sesión mantiene los datos confirmados al cambiar de chat,
+  // incluido el NIP.
+  perfilesEnMemoria.set(perfil.contactId, perfil);
+
   const base = await abrirBase();
   await base.put(ALMACEN, filtrarPerfil(perfil, opciones.guardarDatosSensibles === true));
 }
@@ -106,6 +156,7 @@ export async function listarPerfiles(): Promise<ClientProfile[]> {
 }
 
 export async function olvidarPerfil(contactId: string): Promise<void> {
+  perfilesEnMemoria.delete(contactId);
   const base = await abrirBase();
   await base.delete(ALMACEN, contactId);
 }
@@ -124,6 +175,7 @@ export async function aplicarRetencion(dias: number): Promise<number> {
 
   const transaccion = base.transaction(ALMACEN, 'readwrite');
   for (const perfil of viejas) {
+    perfilesEnMemoria.delete(perfil.contactId);
     await transaccion.store.delete(perfil.contactId);
   }
   await transaccion.done;
@@ -190,16 +242,39 @@ function normalizarNotas(valor: unknown, ahora: string): NotaCliente[] {
     .filter((nota): nota is NotaCliente => nota !== null);
 }
 
+/** Ids de pasos que cambiaron de nombre en el flujo nuevo (unificado). */
+const PASOS_LEGACY: Record<string, string> = {
+  s_saludo: 'p_saludo',
+  c_esim_mx: 's_valida_equipo',
+  c_esim_compatible: 's_valida_equipo',
+  c_titular_plan: 'c_facturacion',
+  c_cierre: 'c_facturacion',
+  c_cierre_prepago: 'c_facturacion',
+  c_cierre_prepago_esim: 'c_facturacion',
+  n_ofrece_cac: 'n_cac_entrega',
+  n_cac_acepta: 'n_cac_entrega',
+  n_esim_incompatible: 'n_cac_entrega',
+  s_datos_personales_linea_nueva: 's_datos_personales',
+  s_datos_personales_prepago: 's_datos_personales',
+};
+
+function normalizarPasoId(valor: unknown): string | null {
+  if (typeof valor !== 'string') return null;
+  const id = PASOS_LEGACY[valor] ?? valor;
+  return pasoPorId(id) ? id : null;
+}
+
 function normalizarHistorial(valor: unknown): EntradaHistorial[] {
   if (!Array.isArray(valor)) return [];
 
   return valor
     .map((entrada) => {
       if (!esObjeto(entrada)) return null;
-      if (typeof entrada.stepId !== 'string' || !pasoPorId(entrada.stepId)) return null;
+      const stepId = normalizarPasoId(entrada.stepId);
+      if (!stepId) return null;
       return {
         en: fecha(entrada.en, new Date().toISOString()),
-        stepId: entrada.stepId,
+        stepId,
         ...(typeof entrada.tipificacion === 'string'
           ? { tipificacion: entrada.tipificacion }
           : {}),
@@ -215,13 +290,20 @@ function normalizarEstadoImportado(
   const base = crearEstadoChat(contactId);
   if (!esObjeto(valor)) return base;
 
-  const stepId =
-    typeof valor.stepId === 'string' && pasoPorId(valor.stepId)
-      ? valor.stepId
-      : base.stepId;
+  const stepId = normalizarPasoId(valor.stepId) ?? base.stepId;
   const branch =
     valor.branch === 'portabilidad' || valor.branch === 'linea_nueva'
       ? valor.branch
+      : null;
+  const producto =
+    valor.producto === 'pospago' ||
+    valor.producto === 'prepago_porta' ||
+    valor.producto === 'prepago_nueva_esim'
+      ? valor.producto
+      : null;
+  const modalidad =
+    valor.modalidad === 'esim' || valor.modalidad === 'cac'
+      ? valor.modalidad
       : null;
 
   const captured: ChatState['captured'] = {};
@@ -234,14 +316,35 @@ function normalizarEstadoImportado(
       'dnContacto',
       'contactoAdicional',
       'nombreTitular',
+      'nacionalidad',
+      'fechaNacimiento',
       'planElegido',
+      'calle',
+      'numeroExterior',
+      'numeroInterior',
+      'colonia',
+      'cac',
+      'fechaEntrega',
+      'productoTexto',
     ] as const) {
       const dato = valor.captured[clave];
       if (typeof dato === 'string' && dato) captured[clave] = dato;
     }
+
+    if (valor.captured.titularDistinto === true) {
+      captured.titularDistinto = true;
+    }
+
+    if (valor.captured.lineaActiva === true) {
+      captured.lineaActiva = true;
+    }
+
+    if (esIdentificacion(valor.captured.identificacion)) {
+      captured.identificacion = valor.captured.identificacion;
+    }
   }
 
-  return { ...base, stepId, branch, captured };
+  return { ...base, stepId, branch, producto, modalidad, captured };
 }
 
 /** Importador tolerante de respaldos de fichas. */
@@ -334,9 +437,9 @@ export async function importarPerfiles(
   const base = await abrirBase();
   const transaccion = base.transaction(ALMACEN, 'readwrite');
   for (const perfil of resultado.perfiles) {
-    await transaccion.store.put(
-      filtrarPerfil(perfil, opciones.guardarDatosSensibles === true),
-    );
+    const guardado = filtrarPerfil(perfil, opciones.guardarDatosSensibles === true);
+    await transaccion.store.put(guardado);
+    perfilesEnMemoria.set(perfil.contactId, guardado);
   }
   await transaccion.done;
 
