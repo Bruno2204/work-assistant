@@ -5,6 +5,16 @@ export type MensajeChat = {
   direccion: 'entrante' | 'saliente';
   autor: 'cliente' | 'agente';
   texto: string;
+  /**
+   * Hora que muestra Respond.io para el mensaje (hora y minuto), convertida a
+   * ms epoch. Es la referencia para medir los 5 minutos sin respuesta.
+   */
+  enviadoEn?: number;
+  /**
+   * Respaldo: momento (ms epoch) en que la extensión vio el mensaje por
+   * primera vez, para cuando el DOM no trae la hora.
+   */
+  recibidoEn?: number;
 };
 
 export type EstadoSelectores = {

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { detectarDatos, detectarEnMensajes } from './detecciones';
+import {
+  detectarDatos,
+  detectarEnMensajes,
+  modalidadConfirmadaDeTexto,
+} from './detecciones';
 import type { MensajeChat } from './respondio';
 
 const CURP = 'GODE561231HDFRRT09';
@@ -113,6 +117,37 @@ Nacionalidad: MEXICO`);
     expect(
       detectarDatos('SIM física').some((deteccion) => deteccion.tipo === 'cac'),
     ).toBe(true);
+  });
+
+  it('reconoce los mensajes canónicos que confirman la modalidad', () => {
+    expect(
+      modalidadConfirmadaDeTexto(
+        'Disculpe, no contamos con compatibilidad con eSIM con su equipo, ¿Le gustaria continuar con una SIM fisica?',
+      ),
+    ).toBe('cac');
+    expect(
+      modalidadConfirmadaDeTexto(
+        'Disculpe, no contamos con compatibilidad con eSIM con su equipo, continuamos con una SIM fisica',
+      ),
+    ).toBe('cac');
+    expect(modalidadConfirmadaDeTexto('Okay, continuamos con SIM fisica')).toBe(
+      'cac',
+    );
+    expect(
+      modalidadConfirmadaDeTexto(
+        'Perfecto, tu equipo es compatible con eSIM, por lo que podemos continuar con el proceso. 😊',
+      ),
+    ).toBe('esim');
+    expect(modalidadConfirmadaDeTexto('Hola, ¿cómo estás?')).toBeNull();
+  });
+
+  it('en el mensaje de equipo no compatible no detecta eSIM, solo CAC', () => {
+    const tipos = detectarDatos(
+      'Disculpe, no contamos con compatibilidad con eSIM con su equipo, ¿Le gustaria continuar con una SIM fisica?',
+    ).map((deteccion) => deteccion.tipo);
+
+    expect(tipos).toContain('cac');
+    expect(tipos).not.toContain('esim');
   });
 
   it('detecta correos y varios a la vez', () => {
@@ -236,6 +271,71 @@ Nacionalidad: MEXICO`);
     expect(detectarDatos('la entrega queda\n2026')).toEqual([]);
   });
 
+  it('detecta el NIP cuando la vigencia viene como fecha suelta', () => {
+    expect(detectarDatos('6140\n10/12/26')).toEqual([
+      { tipo: 'nip', valor: '6140', vigencia: '10/12/26', contextual: true },
+    ]);
+    expect(detectarDatos('6140\n10-12-2026', { pasoActual: 'p_nip' })).toEqual([
+      { tipo: 'nip', valor: '6140', vigencia: '10-12-2026', contextual: false },
+    ]);
+    expect(detectarDatos('6140\n10/12/2026.\n')).toEqual([
+      { tipo: 'nip', valor: '6140', vigencia: '10/12/2026', contextual: true },
+    ]);
+    expect(detectarDatos('6140\n10 Dic')).toEqual([
+      { tipo: 'nip', valor: '6140', vigencia: '10 Dic', contextual: true },
+    ]);
+  });
+
+  it('detecta el NIP con la vigencia en la misma línea', () => {
+    expect(detectarDatos('5531 12-12-2026')).toEqual([
+      { tipo: 'nip', valor: '5531', vigencia: '12-12-2026', contextual: true },
+    ]);
+    expect(detectarDatos('5531 12/12/26')).toEqual([
+      { tipo: 'nip', valor: '5531', vigencia: '12/12/26', contextual: true },
+    ]);
+    expect(detectarDatos('5531, 12-12-2026', { pasoActual: 'p_nip' })).toEqual([
+      { tipo: 'nip', valor: '5531', vigencia: '12-12-2026', contextual: false },
+    ]);
+    expect(detectarDatos('5531 - 10 Dic')).toEqual([
+      { tipo: 'nip', valor: '5531', vigencia: '10 Dic', contextual: true },
+    ]);
+    expect(detectarDatos('NIP 9357 12-12-2026')).toEqual([
+      { tipo: 'nip', valor: '9357', vigencia: '12-12-2026', contextual: true },
+    ]);
+  });
+
+  it('detecta el código con vigencia escrita con mes ("4178 vigencia 10 Dic")', () => {
+    expect(detectarDatos('4178 vigencia 10 Dic')).toEqual([
+      {
+        tipo: 'codigo',
+        valor: '4178',
+        vigencia: '10 Dic',
+        contextual: false,
+      },
+    ]);
+    expect(detectarDatos('4178 vigencia 10 de diciembre')).toEqual([
+      {
+        tipo: 'codigo',
+        valor: '4178',
+        vigencia: '10 de diciembre',
+        contextual: false,
+      },
+    ]);
+    expect(detectarDatos('4178 vigente al 10/Dic/2026')).toEqual([
+      {
+        tipo: 'codigo',
+        valor: '4178',
+        vigencia: '10/Dic/2026',
+        contextual: false,
+      },
+    ]);
+  });
+
+  it('no toma una fecha de entrega como NIP ni como vigencia', () => {
+    expect(detectarDatos('La entrega es el 10/12/26')).toEqual([]);
+    expect(detectarDatos('la entrega queda\n2026\n10/12/26')).toEqual([]);
+  });
+
   it('detecta el código SMS con vigencia y no lo repite como NIP', () => {
     expect(detectarDatos('6904 con vigencia 28/11/26')).toEqual([
       {
@@ -315,6 +415,41 @@ describe('detectarEnMensajes', () => {
         vigencia: '30-11-26',
         contextual: true,
       },
+    ]);
+  });
+
+  it('junta el NIP con la fecha suelta que llega en otro mensaje', () => {
+    const mensajes: MensajeChat[] = [entrante('6140'), entrante('10/12/26')];
+
+    expect(detectarEnMensajes(mensajes)).toEqual([
+      {
+        tipo: 'nip',
+        valor: '6140',
+        vigencia: '10/12/26',
+        contextual: true,
+      },
+    ]);
+  });
+
+  it('detecta el NIP cuando el cliente manda NIP y vigencia en la misma línea', () => {
+    expect(detectarEnMensajes([entrante('5531 12-12-2026')])).toEqual([
+      {
+        tipo: 'nip',
+        valor: '5531',
+        vigencia: '12-12-2026',
+        contextual: true,
+      },
+    ]);
+  });
+
+  it('no usa la fecha de un mensaje del agente como vigencia', () => {
+    const mensajes: MensajeChat[] = [
+      entrante('6140'),
+      { id: '2', direccion: 'saliente', autor: 'agente', texto: '10/12/26' },
+    ];
+
+    expect(detectarEnMensajes(mensajes)).toEqual([
+      { tipo: 'nip', valor: '6140', contextual: true },
     ]);
   });
 

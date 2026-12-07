@@ -89,6 +89,11 @@ export default defineBackground(() => {
       return true;
     }
 
+    if (mensaje.tipo === 'panel:limpiarCurp') {
+      void limpiarPaginaCurp().then((resultado) => responder(resultado));
+      return true;
+    }
+
     if (mensaje.tipo === 'panel:consultarCp') {
       void consultarCpEnCac(mensaje.cp).then((resultado) => responder(resultado));
       return true;
@@ -557,8 +562,26 @@ async function recargarPaginaCurp(): Promise<ResultadoRecarga> {
   }
 }
 
+/** Recarga gob.mx solo si la pestaña está abierta; no abre una nueva. */
+async function limpiarPaginaCurp(): Promise<ResultadoRecarga> {
+  const pestanas = await browser.tabs.query({});
+  const existente = pestanas.find(
+    (pestana) => pestana.url?.startsWith('https://www.gob.mx/curp') && pestana.id !== undefined,
+  );
+
+  if (existente?.id === undefined) return { ok: true };
+
+  try {
+    await browser.tabs.reload(existente.id);
+    return { ok: true };
+  } catch {
+    return { ok: false, motivo: 'No se pudo recargar la página de CURP.' };
+  }
+}
+
 /** Abre o reutiliza la pestaña de gob.mx y pide al content script que rellene el CURP. */
-async function consultarCurpEnGobmx(curp: string): Promise<ResultadoCurp> {  const ajustes = await cargarAjustes();
+async function consultarCurpEnGobmx(curp: string): Promise<ResultadoCurp> {
+  const ajustes = await cargarAjustes();
   const pestanas = await browser.tabs.query({});
   const existente = pestanas.find(
     (pestana) => pestana.url?.startsWith('https://www.gob.mx/curp') && pestana.id !== undefined,
@@ -573,6 +596,10 @@ async function consultarCurpEnGobmx(curp: string): Promise<ResultadoCurp> {  con
       if (existente.windowId !== undefined) {
         await browser.windows.update(existente.windowId, { focused: true });
       }
+
+      // Si la pestaña ya muestra un resultado anterior, el formulario no está
+      // en el DOM. Se recarga para consultar desde cero.
+      await recargarYEsperar(tabId);
     } else {
       const creada = await browser.tabs.create({
         url: 'https://www.gob.mx/curp/',
@@ -593,7 +620,19 @@ async function consultarCurpEnGobmx(curp: string): Promise<ResultadoCurp> {  con
     presionarBuscar: ajustes.presionarBuscar,
   };
 
-  let resultado = await pedirRelleno(tabId, mensaje, existente ? 8 : 24);
+  let resultado = await pedirRelleno(tabId, mensaje, existente ? 12 : 30);
+
+  // Si la pestaña quedó en la vista de resultados, el formulario no está en el
+  // DOM: se recarga y se reintenta una vez.
+  if (
+    existente &&
+    resultado &&
+    resultado.ok === false &&
+    /campo CURP/i.test(resultado.motivo)
+  ) {
+    await recargarYEsperar(tabId);
+    resultado = await pedirRelleno(tabId, mensaje, 30);
+  }
 
   // Si la pestaña ya estaba abierta antes de instalar la extensión, el content
   // script puede faltar: se recarga una vez y se reintenta.
@@ -603,7 +642,7 @@ async function consultarCurpEnGobmx(curp: string): Promise<ResultadoCurp> {  con
     } catch {
       // Se informa el error de conexión igual.
     }
-    resultado = await pedirRelleno(tabId, mensaje, 24);
+    resultado = await pedirRelleno(tabId, mensaje, 30);
   }
 
   return (
@@ -613,6 +652,53 @@ async function consultarCurpEnGobmx(curp: string): Promise<ResultadoCurp> {  con
         'Se abrió gob.mx, pero no se pudo conectar con la página. Recargala e intentá de nuevo.',
     }
   );
+}
+
+/** Recarga la pestaña y espera a que la página termine de cargar. */
+async function recargarYEsperar(tabId: number): Promise<void> {
+  const carga = esperarCargaCompleta(tabId);
+
+  try {
+    await browser.tabs.reload(tabId);
+  } catch {
+    return;
+  }
+
+  await carga;
+}
+
+function esperarCargaCompleta(tabId: number, tiempoMaximo = 15000): Promise<void> {
+  return new Promise((resolver) => {
+    let terminado = false;
+    let vioCarga = false;
+
+    const terminar = () => {
+      if (terminado) return;
+      terminado = true;
+      browser.tabs.onUpdated.removeListener(alActualizar);
+      browser.tabs.onRemoved.removeListener(alEliminar);
+      clearTimeout(temporizador);
+      resolver();
+    };
+
+    const alActualizar = (id: number, info: { status?: string }) => {
+      if (id !== tabId) return;
+
+      // Se exige ver el 'loading' del reload antes de aceptar un 'complete':
+      // así no se confunde con la carga anterior de la página.
+      if (info.status === 'loading') vioCarga = true;
+      if (info.status === 'complete' && vioCarga) terminar();
+    };
+
+    const alEliminar = (id: number) => {
+      if (id === tabId) terminar();
+    };
+
+    const temporizador = setTimeout(terminar, tiempoMaximo);
+
+    browser.tabs.onUpdated.addListener(alActualizar);
+    browser.tabs.onRemoved.addListener(alEliminar);
+  });
 }
 
 /** Abre o reutiliza la tienda Movistar y pide al content script que busque los CACs. */

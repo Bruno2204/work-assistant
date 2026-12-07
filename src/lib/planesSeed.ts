@@ -35,6 +35,7 @@ export function crearPlanesIniciales(ahora: string = new Date().toISOString()): 
       textoCliente: `📦 PLAN *PRO 13 ILIMITADO*
 
 📲 Bono ilimitado por 1 año! (PUJ 60 GB) Despues de los 12 meses 13 GB.
+📲 WhatsApp, Instagram y Facebook ilimitados permanentemente.
 📞 Llamadas y SMS ILIMITADOS
 💻 Hotspot incluido
 💰 Solo $120 el primer mes, luego $239/mes`,

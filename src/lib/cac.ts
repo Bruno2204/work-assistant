@@ -115,6 +115,16 @@ export function textoCac(cac: Cac): string {
   return `${cac.nombre}\n${cac.direccion}`;
 }
 
+/**
+ * Lista completa de CACs para pegar de una vez en el chat. El nombre va
+ * separado de la dirección por una línea en blanco y cada CAC por dos.
+ */
+export function textoCacs(cacs: Cac[]): string {
+  return cacs
+    .map((cac) => `${cac.nombre}\n\n${cac.direccion}`)
+    .join('\n\n\n');
+}
+
 export function esCac(valor: unknown): valor is Cac {
   if (typeof valor !== 'object' || valor === null) return false;
   const objeto = valor as Record<string, unknown>;

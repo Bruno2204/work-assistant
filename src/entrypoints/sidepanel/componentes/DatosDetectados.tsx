@@ -1,5 +1,5 @@
-import type { ResultadoCp } from '@/lib/cac';
-import { textoCac } from '@/lib/cac';
+import type { Cac, ResultadoCp } from '@/lib/cac';
+import { textoCacs } from '@/lib/cac';
 import type { Modalidad, Producto, Rama } from '@/lib/chat';
 import { ETIQUETAS_DATO, type Deteccion } from '@/lib/detecciones';
 import {
@@ -7,6 +7,7 @@ import {
   deteccionesVisibles,
   type ClaveCapturada,
 } from '@/lib/deteccionesVisibles';
+import { textoDatosCurp, type ResultadoCurp } from '@/lib/gobmx';
 import type { DatosCapturados } from '@/lib/types';
 
 type Props = {
@@ -17,6 +18,7 @@ type Props = {
   modalidad: Modalidad | null;
   consultandoCurp: string | null;
   recargandoCurp: boolean;
+  resultadoCurp: { curp: string; resultado: ResultadoCurp } | null;
   consultandoCp: string | null;
   resultadoCp: { cp: string; resultado: ResultadoCp } | null;
   copiado: string | null;
@@ -24,6 +26,7 @@ type Props = {
   onCopiar: (texto: string) => void;
   onConsultarCurp: (curp: string) => void;
   onRecargarCurp: () => void;
+  onQuitarCurp: () => void;
   onConsultarCp: (cp: string) => void;
 };
 
@@ -48,6 +51,7 @@ export function DatosDetectados({
   modalidad,
   consultandoCurp,
   recargandoCurp,
+  resultadoCurp,
   consultandoCp,
   resultadoCp,
   copiado,
@@ -55,6 +59,7 @@ export function DatosDetectados({
   onCopiar,
   onConsultarCurp,
   onRecargarCurp,
+  onQuitarCurp,
   onConsultarCp,
 }: Props) {
   const visibles = deteccionesVisibles(
@@ -64,6 +69,15 @@ export function DatosDetectados({
     rama,
     modalidad,
   );
+
+  const cacsEncontrados: Cac[] =
+    resultadoCp?.resultado.ok === true ? resultadoCp.resultado.cacs : [];
+  const textoListaCacs =
+    cacsEncontrados.length > 0 ? textoCacs(cacsEncontrados) : '';
+
+  const datosCurp =
+    resultadoCurp?.resultado.ok === true ? resultadoCurp.resultado.datos : undefined;
+  const textoCurp = datosCurp ? textoDatosCurp(datosCurp) : '';
 
   return (
     <div className="detecciones">
@@ -76,6 +90,8 @@ export function DatosDetectados({
           const esDn = deteccion.tipo === 'dn';
           const esReemplazo = !esDn && Boolean(actual && actual !== deteccion.valor);
           const seGuarda = Boolean(clave);
+          // Una CURP suelta no se confirma sin consultarla en gob.mx.
+          const esCurpSinBloque = deteccion.tipo === 'curp' && !deteccion.bloqueCurp;
 
           if (esReemplazo) {
             return (
@@ -104,13 +120,28 @@ export function DatosDetectados({
                 )}
 
                 <div className="deteccion__acciones">
-                  <button
-                    type="button"
-                    className="boton-icono"
-                    onClick={() => onConfirmar(deteccion)}
-                  >
-                    Reemplazar
-                  </button>
+                  {esCurpSinBloque ? (
+                    <button
+                      type="button"
+                      className="boton-icono"
+                      onClick={() => onConsultarCurp(deteccion.valor)}
+                      disabled={
+                        consultandoCurp === deteccion.valor || recargandoCurp
+                      }
+                    >
+                      {consultandoCurp === deteccion.valor
+                        ? 'Consultando…'
+                        : 'Consultar CURP'}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="boton-icono"
+                      onClick={() => onConfirmar(deteccion)}
+                    >
+                      Reemplazar
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="boton-icono"
@@ -119,6 +150,13 @@ export function DatosDetectados({
                     {copiado === deteccion.valor ? 'Copiado' : 'Copiar nuevo'}
                   </button>
                 </div>
+
+                {esCurpSinBloque && (
+                  <p className="campo__ayuda">
+                    Consultá la CURP en gob.mx: con el resultado se cargan el nombre y
+                    los datos del titular.
+                  </p>
+                )}
               </article>
             );
           }
@@ -214,6 +252,7 @@ export function DatosDetectados({
                     </button>
                   </>
                 ) : (
+                  !esCurpSinBloque &&
                   seGuarda && (
                     <button
                       type="button"
@@ -252,15 +291,21 @@ export function DatosDetectados({
                       type="button"
                       className="boton-icono"
                       onClick={() => onConsultarCurp(deteccion.valor)}
-                      disabled={consultandoCurp === deteccion.valor}
+                      disabled={
+                        consultandoCurp === deteccion.valor || recargandoCurp
+                      }
                     >
-                      {consultandoCurp === deteccion.valor ? 'Abriendo…' : 'Consultar CURP'}
+                      {consultandoCurp === deteccion.valor
+                        ? 'Consultando…'
+                        : 'Consultar CURP'}
                     </button>
                     <button
                       type="button"
                       className="boton-icono"
                       onClick={onRecargarCurp}
-                      disabled={recargandoCurp}
+                      disabled={
+                        recargandoCurp || consultandoCurp === deteccion.valor
+                      }
                     >
                       {recargandoCurp ? 'Recargando…' : 'Recargar gob.mx'}
                     </button>
@@ -268,13 +313,75 @@ export function DatosDetectados({
                 )}
               </div>
 
+              {esCurpSinBloque && (
+                <p className="campo__ayuda">
+                  La CURP sola no se confirma: consultala en gob.mx y se cargan el
+                  nombre, el sexo, la fecha de nacimiento y la nacionalidad.
+                </p>
+              )}
+
+              {!seGuarda && deteccion.tipo === 'cp' && (
+                <p className="campo__ayuda">
+                  Solo se usa para buscar CACs; no se guarda en la ficha.
+                </p>
+              )}
+
               {!seGuarda &&
+                deteccion.tipo !== 'cp' &&
                 !['prepago', 'linea_nueva', 'esim', 'cac'].includes(deteccion.tipo) && (
                   <p className="campo__ayuda">No se guarda ni se envía al modelo.</p>
                 )}
             </article>
           );
         })
+      )}
+
+      {resultadoCurp && (
+        <div
+          className={`aviso ${
+            datosCurp ? 'aviso--ok' : 'aviso--error'
+          }`}
+          role="alert"
+        >
+          {resultadoCurp.resultado.ok ? (
+            datosCurp ? (
+              <>
+                <p>
+                  Datos de gob.mx para {resultadoCurp.curp}; ya se cargaron en la
+                  ficha:
+                </p>
+                <pre className="datos-linea-texto">{textoCurp}</pre>
+              </>
+            ) : resultadoCurp.resultado.captcha ? (
+              <p>
+                gob.mx pidió un captcha para {resultadoCurp.curp}. Resolvelo a mano
+                en la pestaña y volvé a consultar.
+              </p>
+            ) : (
+              <p>
+                {resultadoCurp.resultado.motivoSinDatos ??
+                  `No se pudieron leer los datos de ${resultadoCurp.curp}.`}
+              </p>
+            )
+          ) : (
+            <p>{resultadoCurp.resultado.motivo}</p>
+          )}
+
+          <div className="deteccion__acciones">
+            {datosCurp && (
+              <button
+                type="button"
+                className="boton-icono"
+                onClick={() => onCopiar(textoCurp)}
+              >
+                {copiado === textoCurp ? 'Copiado' : 'Copiar datos del CURP'}
+              </button>
+            )}
+            <button type="button" className="boton-icono" onClick={onQuitarCurp}>
+              Quitar
+            </button>
+          </div>
+        </div>
       )}
 
       {resultadoCp && (
@@ -288,37 +395,22 @@ export function DatosDetectados({
                   resultadoCp.resultado.cacs.length === 1 ? 'CAC' : 'CACs'
                 } encontrado${
                   resultadoCp.resultado.cacs.length === 1 ? '' : 's'
-                }. Copiá el que elija el cliente:`
+                }. Copiá la lista completa para compartirla:`
               : resultadoCp.resultado.buscarPresionado
                 ? `CP ${resultadoCp.cp} cargado y "Buscar" presionado, pero la página no devolvió CACs.`
                 : `CP ${resultadoCp.cp} cargado.`
             : resultadoCp.resultado.motivo}
 
-          {resultadoCp.resultado.ok && resultadoCp.resultado.cacs.length > 0 && (
-            <ul className="lista-cacs">
-              {resultadoCp.resultado.cacs.map((cac) => (
-                <li className="cac" key={cac.id}>
-                  <p className="cac__nombre">{cac.nombre}</p>
-                  <p className="cac__direccion">{cac.direccion}</p>
-                  <div className="deteccion__acciones">
-                    <button
-                      type="button"
-                      className="boton-icono"
-                      onClick={() => onCopiar(textoCac(cac))}
-                    >
-                      {copiado === textoCac(cac) ? 'Copiado' : 'Copiar CAC'}
-                    </button>
-                    <button
-                      type="button"
-                      className="boton-icono"
-                      onClick={() => onCopiar(cac.nombre)}
-                    >
-                      {copiado === cac.nombre ? 'Copiado' : 'Copiar nombre'}
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
+          {cacsEncontrados.length > 0 && (
+            <div className="deteccion__acciones">
+              <button
+                type="button"
+                className="boton-icono"
+                onClick={() => onCopiar(textoListaCacs)}
+              >
+                {copiado === textoListaCacs ? 'Copiado' : 'Copiar lista de CACs'}
+              </button>
+            </div>
           )}
 
           {resultadoCp.resultado.ok &&

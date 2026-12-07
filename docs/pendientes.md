@@ -1,6 +1,6 @@
 # Pendientes
 
-> Actualizado el **24/11/2026**. Acá va todo lo que falta decidir o implementar.
+> Actualizado el **05/12/2026**. Acá va todo lo que falta decidir o implementar.
 > Cuando se resuelve: se actualiza `docs/flujo-venta.md` (o el código) y se borra de esta lista.
 >
 > Prioridad: **P0** = bloquea una venta o puede mandar un dato mal · **P1** = falta para que el flujo esté completo · **P2** = mejora.
@@ -11,9 +11,8 @@
 
 ### P2 — Recargas no confirmadas
 
-Ya están cargadas las tres ofertas confirmadas (ver `docs/flujo-venta.md` §2). Quedan por validar, y **no se ofrecen** hasta entonces:
+Ya están cargadas las tres ofertas confirmadas (ver `docs/flujo-venta.md` §2). `r0` ($100, 4 GB / 14 días) quedó confirmada el 27/11 como **recarga posterior a la promoción** (12 meses en porta, 3 en línea nueva eSIM). Quedan por validar, y **no se ofrecen** hasta entonces:
 
-- `r0` — $100, 4 GB / 14 días.
 - `r4` / `r5` — $100, 30 GB / 30 días + 7 GB / 7 días por registrar en la App.
 - `re2` — $300 / $400 / $500 con eSIM.
 - `ffr` — mensaje promocional sin datos comerciales.
@@ -30,6 +29,7 @@ Ya están cargadas las tres ofertas confirmadas (ver `docs/flujo-venta.md` §2).
 
 - **Confirmación del plan:** ¿texto fijo ("¿Confirmas el Plan X?") o `plan.textoCliente` + pregunta?
 - **Caso no compatible en prepago línea nueva eSIM:** ¿se cae la venta (la oferta es solo eSIM) o se ofrece algo?
+- **Cliente que pregunta por envío a domicilio:** desde el 28/11 el envío a domicilio no se ofrece ni se menciona y la entrega es en CAC o eSIM. Falta definir la respuesta literal si el cliente lo pide explícitamente (¿decir que no está disponible? ¿solo repetir el CAC?). Mientras tanto, la IA no lo menciona y contesta con el flujo del CAC.
 
 ### P2 — Nombres y datos internos
 
@@ -38,7 +38,7 @@ Ya están cargadas las tres ofertas confirmadas (ver `docs/flujo-venta.md` §2).
 - **Adiciones:** existen mensajes de "línea nueva adicional" (`ad0`–`ad3`). ¿Entran en el alcance?
 - **Tipificaciones prepago:** ¿se usan las mismas del SPEC §6 o hay etiquetas propias?
 - **Dos mensajes del caso no-eSIM:** ¿un botón que inserta los dos o dos botones separados?
-- **Separar CP de CAC y CP de facturación:** hoy ambos se guardan en `captured.cp`. En pospago sin eSIM se pide un CP para CAC y después otro en facturación; conviene un `cpFacturacion` aparte.
+- **CP de CAC y CP de facturación:** el CP de CAC ya **no se guarda**: solo se usa para consultar los CACs. El CP de facturación queda en `captured.cp` y se edita en el grupo **Facturación** de los datos manuales.
 
 ---
 
@@ -49,13 +49,13 @@ Ya están cargadas las tres ofertas confirmadas (ver `docs/flujo-venta.md` §2).
 **Hecho:**
 
 - URL y selectores: `#js_codigo_postal`, `#js_search_cacs_by_postal_code`, `#js_delete_postal_code`, listado `#js_geo_option_cards` y tarjetas `.geo-cac-elocker-option__container` (en `src/content/selectores.ts`).
-- Botón **"Confirmar CP"** en la tarjeta de detección.
+- El CP se detecta, pero **no se confirma ni se guarda**: la tarjeta solo ofrece **"Consultar CP"**. Al buscar, el flujo pasa solo a **SIM física / CAC** y el botón de fecha queda disponible.
 - Botón **"Consultar CP"**: abre o reutiliza la tienda Movistar, escribe el CP **simulando teclado** (la página bloquea pegar y Delete; se borra con Backspace y se tipea dígito por dígito), espera que el botón Buscar se haga visible y lo presiona.
 - Solo se reutiliza una pestaña que ya esté en el checkout (`/flujo-ventas/plan-sin-equipo/checkout/`). Otras páginas de la tienda (`/linea-adicional`, etc.) no se tocan: se abre una pestaña nueva.
 - **Listado estructurado:** se leen nombre, dirección completa, calle, colonia, municipio, estado y CP de cada tarjeta (`src/lib/cac.ts`). El listado real está en `#js_geo_option_cards`, **fuera** de `#camposmap`; la página no muestra horario.
 - Solo se usa el formulario **visible** y se verifica que Knockout conserve el CP (si lo re-renderiza vacío, se reintenta). El click en Buscar no depende de que el botón esté visible.
 - El aviso de CP y los resultados **solo se muestran cuando la entrega es CAC** (`pideCodigoPostal`); al pasar a eSIM se descartan.
-- Cada CAC del panel tiene **Copiar CAC** (nombre + dirección) y **Copiar nombre** para pegarlo en el mensaje de entrega.
+- El panel muestra la cantidad de CACs encontrados y un solo botón **Copiar lista de CACs** (nombre + dirección de todos, separados por líneas en blanco) para pegarla completa en el chat. Los mensajes de retiro del paso `n_cac_entrega` eligen solos entre "¿en cuál centro…?" (varios CACs) y "¿me confirma si puede recoger… en este centro?" (un solo CAC).
 - Respaldo: si no se puede estructurar, se muestra el texto del listado.
 
 **Falta:**
@@ -65,6 +65,26 @@ Ya están cargadas las tres ofertas confirmadas (ver `docs/flujo-venta.md` §2).
 - Captcha: si aparece, detenerse y avisar (nunca resolverlo automático).
 
 **Aceptación:** con un CP de prueba, el panel abre la página, rellena el CP, busca y muestra los CACs sin que el agente copie y pegue.
+
+### P1 — Relleno del checkout de datos personales
+
+**Hecho:**
+
+- Botón flotante **Rellenar datos** inyectado solo en `/flujo-ventas/plan-sin-equipo/checkout/` (`src/entrypoints/checkout.content.ts` + `src/content/checkout.ts`).
+- Completa el paso 1 con **datos de prueba aleatorios**: nombre, apellidos, correo Gmail, teléfono de 10 dígitos, fecha de nacimiento de un adulto (18–70 años), sexo y estado.
+- La fecha se elige en el calendario propio del checkout (el input es `readonly`), así la página genera el RFC.
+- No escribe ni compara CURP: la página la genera sola.
+- No marca el aviso de privacidad y no presiona Continuar.
+- Mapa del DOM y comportamiento del calendario/RFC: `docs/checkout-form.md`.
+
+**Falta:**
+
+- Probar en la página real: revisar el calendario, el RFC generado (`#rfc`) y el paso 2.
+- Confirmar que no aparece el botón en el resto de la tienda (la ruta se restringe en el manifest).
+- Checkout eSIM: con `#tipo_sim` distinto de `SIM Fisica` la página deshabilita los campos personales; el botón avisa y no escribe.
+- Decidir si más adelante el botón debe usar los datos reales de la ficha del cliente en vez de datos de prueba.
+
+**Aceptación:** el botón completa el paso 1 con datos válidos y deja el RFC/CURP generados, sin que el agente escriba campo por campo.
 
 ### P1 — Comentarios de Respond.io
 
@@ -84,17 +104,6 @@ Ya están cargadas las tres ofertas confirmadas (ver `docs/flujo-venta.md` §2).
 
 **Aceptación:** con un chat real, el panel muestra el nombre del titular desde el comentario de CURP, sin copiarlo a mano.
 
-### P1 — Leer el resultado de CURP (nombre del titular)
-
-Hoy la extensión rellena el CURP y presiona Buscar, pero **no lee el resultado**. El nombre del titular para el cierre sale de ahí.
-
-- Parsear nombre completo del resultado de gob.mx.
-- Pasarlo a mayúsculas para el cierre.
-- Guardarlo solo si el ajuste de datos sensibles está activo.
-- Si el resultado no se puede leer, avisar y permitir cargarlo a mano.
-
-**Aceptación:** al consultar un CURP válido, el panel muestra el nombre y el botón de cierre lo usa.
-
 ### P2 — Plantillas internas autocompletadas
 
 `ccps`, `ccpr`, `ccln`, `espr` ya están en `json/shortcuts.json`. Se pueden llenar con los datos capturados y copiar con un botón. No se envían al cliente.
@@ -108,6 +117,29 @@ Hoy la extensión rellena el CURP y presiona Buscar, pero **no lee el resultado*
 - **Incidente 2026-11-25 (campo Producto):** la escritura en contact fields quedó **desactivada**, sin botón ni autocompletado en la UI. El escritor seguro queda en `src/content/campoProducto.ts` para una futura reactivación: valida la tarjeta exacta (`data-read-only-field-id="82264"` o label exacto "Producto"), hace click únicamente dentro de esa tarjeta y rechaza `phone`, `type="tel"` y `placeholder*="Phone Number"`. El error anterior fue buscar el input subiendo desde la etiqueta hasta el primer ancestro con un solo `<input>`: en modo lectura el único input era **Phone Number**. Nunca usar búsquedas por ancestros genéricos.
 - Revisar `filtrarPerfil` y la importación de fichas con `producto` (ya se normaliza, falta probarlo con fichas viejas reales).
 - Actualizar el README cuando el modelo nuevo esté implementado. *(Hecho el 24/11.)*
+
+---
+
+## Hecho el 07/12/2026
+
+- **NIP y vigencia en la misma línea:** si el cliente manda "5531 12-12-2026" (o `12/12/26`, `5531, 12-12-2026`, `NIP 9357 12-12-2026`), el panel detecta el NIP y la vigencia. Antes solo funcionaba con cada dato en su propia línea. `src/lib/detecciones.ts` + tests.
+- **Follows de seguimiento:** si el último mensaje es del agente y pasan **5 minutos sin respuesta**, la ficha muestra **Enviar Follow** al lado de **Copiar datos de línea** (azul claro). Copia el follow al portapapeles; no envía nada. Ofrece hasta 3 follows si el cliente ya brindó un dato y 1 si no brindó nada, uno cada 5 minutos, sin repetir los que ya aparecen en el chat. Orden: genéricos de planes; específicos para 11/16, 13 y 20/30; lista de recargas para prepago. El beneficio de la app (10 GB x 3 meses) es un solo follow compartido. `src/lib/follows.ts` + tests; el content script marca `recibidoEn` al ver cada mensaje (`src/content/seguimientoMensajes.ts`).
+- **Hora real del mensaje:** los 5 minutos se cuentan con la hora y el minuto que muestra Respond.io. La referencia principal es el **ítem seleccionado de la lista de conversaciones** (`a.conversation-list--item[selected="true"]`, verificando `data-id`); si no se encuentra, se intenta `datetime`, `title` o el texto de la fila del mensaje, y queda `recibidoEn` como respaldo. Probar con un chat real para confirmar que la hora se lee bien.
+
+---
+
+## Hecho el 05/12/2026
+
+- **Consulta de CURP completa:** **Consultar CURP** abre o reutiliza gob.mx, rellena `#curpinput`, presiona `#searchButton` y espera el resultado de reCAPTCHA Enterprise + RENAPO (hasta 20 s). Lee la tabla **Datos del solicitante** de `section.results`, verifica que la CURP coincida y carga solos la CURP, el nombre del titular, la nacionalidad y la fecha de nacimiento. Si la pestaña ya mostraba un resultado anterior, se recarga antes de consultar.
+- **CURP suelta sin confirmación:** una CURP detectada en un mensaje ya no ofrece **Confirmar** (ni **Reemplazar**): hay que consultarla en gob.mx. El bloque pegado de CURP del comentario se sigue confirmando solo.
+- **Copiar datos del CURP:** botón que copia el bloque con el mismo formato de la página (`CURP:`, `Nombre(s):`, apellidos, sexo, fecha de nacimiento, nacionalidad y entidad) y **sin el documento probatorio**.
+- **Errores visibles:** si gob.mx no devuelve datos, devuelve otra CURP o pide captcha, el panel avisa y no confirma nada. El captcha se resuelve siempre a mano.
+
+---
+
+## Hecho el 30/11/2026
+
+- **El DN a portar manda sobre la rama:** si el agente marcó **línea nueva** y después captura el **DN a portar**, la rama se corrige sola a portabilidad y la etiqueta del campo Producto pasa de `nueva 11` a `porta 11` (en prepago, `prepago eSIM` → `prepago`). Funciona al confirmar la detección y al escribirlo en **Datos del cliente (manual)**; al abrir una ficha vieja con DN y línea nueva se corrige sola. En sentido contrario, marcar **Es línea nueva** descarta el DN a portar. `corregirRamaPorDn` en `src/lib/maquinaEstados.ts`, con tests.
 
 ---
 

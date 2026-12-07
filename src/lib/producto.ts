@@ -81,6 +81,9 @@ export function esEsim(estado: ChatState): boolean {
   if (estado.captured.titularDistinto) return false;
   if (obligaCac(estado.captured.identificacion)) return false;
 
+  // Si la entrega ya se marcó como SIM física en CAC, no hay eSIM que pedir.
+  if (estado.modalidad === 'cac') return false;
+
   return (
     estado.modalidad === 'esim' ||
     estado.producto === 'prepago_nueva_esim' ||

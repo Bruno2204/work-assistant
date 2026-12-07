@@ -11,7 +11,8 @@ Extensión de navegador (Manifest V3, Chromium/Brave) que asiste a un agente de 
 1. **`docs/flujo-venta.md`** — flujo operativo real: pasos, ramas, mensajes literales, regla de fecha. **Manda sobre el SPEC §5 cuando difiera.**
 2. **`docs/pendientes.md`** — TODO y decisiones abiertas. Consultar antes de implementar algo del flujo.
 3. **`docs/respondio-dom.md`** — mapa del DOM real de Respond.io (mensajes, comentarios, compositor, contact fields). Evita volver a pegar el HTML completo.
-4. **`SPEC_asistente_ventas_movistar.md`** — arquitectura, privacidad, hitos y criterios de aceptación.
+4. **`docs/checkout-form.md`** — mapa del DOM real del checkout de la tienda Movistar (`/flujo-ventas/plan-sin-equipo/checkout/`): campos, calendario de la fecha y validaciones.
+5. **`SPEC_asistente_ventas_movistar.md`** — arquitectura, privacidad, hitos y criterios de aceptación.
 
 Si cambia un paso o un mensaje del flujo: actualizar **`docs/flujo-venta.md` + `src/lib/flujo.ts`**. No duplicar textos en componentes.
 
@@ -41,18 +42,23 @@ src/
     respondio.content.ts     # content script de Respond.io
     gobmx.content.ts         # content script de gob.mx/curp
     cac.content.ts           # content script de la tienda Movistar (CP → CACs)
+    checkout.content.ts      # content script del checkout: botón "Rellenar datos"
     sidepanel/               # panel React (VistaChat, PasoFlujo, Reglas, DatosLinea, Faqs, ...)
   content/
     selectores.ts            # ÚNICO archivo con selectores del DOM externo
     leerEstado.ts            # lee chat, mensajes y comentarios (comment-bubble)
+    seguimientoMensajes.ts   # marca cuándo se vio cada mensaje (follows)
     insertar.ts              # escribe en el editor Quill sin enviar
     gobmx.ts                 # rellena CURP y presiona Buscar
     cac.ts                   # rellena CP (tipeo simulado) y busca CACs
+    checkout.ts              # rellena los datos personales del checkout
   lib/
     flujo.ts                 # pasos, mensajes canónicos y productos (fuente de verdad)
     maquinaEstados.ts        # transiciones, omisiones por rama/producto, tipificación
     fechaEntrega.ts          # regla de fecha de entrega de SIM (+2 en fin de semana)
+    follows.ts               # follows de seguimiento (5 min sin respuesta, máx. 3/1)
     curpBloque.ts            # bloque pegado de CURP → nombre completo del titular
+    cacBloque.ts             # bloque "Datos CAC" → CAC, CP y FVC (3 líneas)
     producto.ts              # etiqueta "porta 30 eSIM" + búsqueda de plan + esEsim
     correoEsim.ts            # valida Gmail/iCloud para eSIM
     reglas.ts                # reglas de negocio editables (extranjeros, menores, tutor)
@@ -60,6 +66,7 @@ src/
     nacionalidad.ts          # nacionalidad del CURP → mexicano/extranjero
     identificacion.ts        # INE/pasaporte/residencia → permite eSIM u obliga CAC
     cac.ts                   # tipos/URL de la consulta de CP → CACs
+    checkout.ts              # datos de prueba del checkout (nombre, fecha, sexo, estado)
     datosLinea.ts            # formato de datos de línea (reexporta mensajes)
     prompt.ts                # prompt del LLM
     enmascarar.ts            # quita NIP/códigos y enmascara datos personales
@@ -79,6 +86,7 @@ json/
 - Selectores del DOM **solo** en `src/content/selectores.ts`. Si algo no se encuentra, usar el modo descubrimiento del panel; no inventar selectores.
 - Los planes y ofertas se citan **literales**: no reescribir precios, gigas, vigencias ni emojis.
 - **Respuestas de precio:** una frase simple ("El Plan X cuesta $… el primer mes, luego $… al mes"), sin pegar el bloque completo ni emojis decorativos.
+- **Espejo de palabras:** si el cliente dice "chip", "recoger" o "recargas", usar esas palabras en vez de "SIM", "retirar" o "prepago".
 - Los mensajes de flujo son **plantillas deterministas**: se insertan tal cual, sin pasar por el LLM. La IA se usa para dudas libres, objeciones y reformulaciones.
 - Un paso pide **un solo bloque de datos**; no adelantar datos de pasos posteriores.
 
@@ -99,9 +107,10 @@ json/
 - **Orden:** saludar → confirmar plan y producto → pedir número → confirmar línea activa → NIP → datos personales → eSIM → SIM física/CAC (si no es compatible) → facturación y cierre → registro interno (Venta).
 - **Línea nueva:** se omiten número, línea activa y NIP.
 - **Prepago portabilidad:** sin eSIM; los datos personales incluyen CP y se va directo a CAC.
+- **Prepago después de la promo:** al terminar los 12 meses de portabilidad o los 3 de línea nueva eSIM, $100 = 4 GB / 14 días con apps y llamadas ilimitadas. La recarga no es obligatoria inmediatamente al terminar la anterior.
 - **Cierre:** va dentro de **Facturación y cierre**. En pospago se piden los datos y después se manda el cierre; en prepago el mismo paso muestra solo el cierre. Al terminar, `c_registro` queda como **Venta**.
 - **Línea no activa:** ofrecer línea nueva.
-- **eSIM:** solo se envía a correos **Gmail o iCloud**. Si el correo no es de esos dominios, avisar y pedir otro (mensaje canónico en `flujo.ts`). La captura de `*#06#` debe mostrar el **código EID**; el IMEI solo no confirma compatibilidad — si no aparece, pedir que deslice el cuadro.
+- **eSIM:** solo se envía a correos **Gmail o iCloud**. Si el correo no es de esos dominios, avisar y pedir otro (mensaje canónico en `flujo.ts`). La captura de `*#06#` debe mostrar el **código EID**; el IMEI solo no confirma compatibilidad — si no aparece, pedir que deslice el cuadro. En portabilidad eSIM, la línea se corta en 24-48 h y se reconoce cuando la línea actual deja de tener señal, llamadas, SMS y datos; ahí se activa la eSIM.
 - **Promociones exclusivas del canal:** si se gestiona en sucursal u otro medio se pierden; por este canal no hay fianza ($220) ni costo de SIM. Nosotros gestionamos el proceso y asignamos el retiro o eSIM.
 - **Mexicanos:** INE original y vigente es el documento estándar; si no tiene, pasaporte original y vigente (también sirve para eSIM). Sin ninguno, ofrecer titular alterno (solo CAC).
 - **Extranjeros:** Tarjeta de Residencia Permanente obligatoria; pasaporte obligatorio para eSIM. Solo residencia → CAC. Sin residencia/pasaporte → titular alterno (CAC).
@@ -111,19 +120,26 @@ json/
 - **Etiqueta de producto:** `porta 30 eSIM`, `nueva 13 CAC`, `prepago`, `prepago eSIM`.
 - **Detección de plan:** "Pro 30", "Pro 13", "Pro ilimitado" → tarjeta con **Confirmar plan**.
 - **Pistas de palabras clave:** "nueva/nuevo" → **Es línea nueva**; "eSIM" → **Es eSIM**; "SIM física/centro de atención/CAC" → **Es CAC**; "recarga/recargas" → **Es prepago**.
-- **Fecha de entrega:** +1 día; si hoy es sábado o domingo, +2. "Mañana" solo si es al día siguiente; si no, "el día lunes 30/11/2026".
+- **Fecha de entrega:** +1 día; si hoy es sábado o domingo, +2. "Mañana" solo si es al día siguiente; si no, "el día lunes 30/11/2026". Si preguntan si es mañana, usar la fecha real: sábado → lunes, domingo → martes.
+- **Sin señal:** "Te quedarás sin señal mañana a partir de las 00:00 hs" si la entrega es al día siguiente; si no, "el día … a partir de las 00:00 hs".
+- **Sin envío a domicilio:** nunca se ofrece ni se menciona. Se ofrece el día siguiente y, si el cliente no puede, se pregunta qué día le acomoda o si prefiere uno posterior.
 - **FVC** = fecha de entrega de la SIM.
 
 ## Estado actual
 
 - Hitos M0–M6 completos según el README.
 - Flujo implementado: `producto` en el estado, un solo flujo con mensajes dinámicos (`mensajesParaEstado`) y pasos omitidos por producto/rama, regla de fecha y botones de copiar mensaje en la tarjeta del paso (copian al portapapeles, no insertan).
-- Ofertas: 6 planes pospago + 3 recargas confirmadas, con `tipo` y editor en Planes. La IA recibe solo las del producto.
+- Ofertas: 6 planes pospago + 3 recargas confirmadas, con `tipo` y editor en Planes. La IA recibe solo las del producto. **PRO 13 ILIMITADO:** datos ilimitados por 12 meses para todas las apps (incluye TikTok y Maps); después, 13 GB + WhatsApp, Instagram y Facebook ilimitados permanentemente.
+- **Planes anuales:** solo el **PRO 10**, exclusivo para línea nueva. Los planes mensuales se pagan solo mensualmente, con cargo recurrente.
+- **Hotspot:** todos los planes pospago y todas las promociones de recargas lo incluyen sin costo adicional.
 - Nombre del titular: se extrae del bloque de CURP pegado (`curpBloque.ts`). Los comentarios se leen con `[data-pw="comment-bubble"]` y sus `<br>` se convierten a saltos de línea; queda un respaldo por contenido.
 - Dirección de mensajes: se usa `[is-incoming][message-id]` para no confundir la cita de una respuesta con el mensaje real.
 - Detección de plan, etiqueta de producto y validación de correo eSIM implementadas.
 - Reglas de negocio editables en la pestaña **Reglas** (extranjeros, menores, titular distinto, sin identificación y titular alterno) + avisos automáticos por nacionalidad/edad/documentos del CURP.
 - **Instrucción para la IA**: campo libre en “Sugerir respuesta” que se manda al prompt, se enmascara y no se envía al cliente.
-- Consulta de CP → CACs: abre la tienda, tipea el CP y presiona Buscar; el listado se parsea estructurado (nombre, dirección, CP) y cada CAC se copia desde el panel.
+- Consulta de CP → CACs: abre la tienda, tipea el CP y presiona Buscar. El CP **no se confirma ni se guarda**: solo se usa para consultar. Al buscar, el flujo pasa solo a CAC y el botón de fecha queda disponible. El panel copia la lista completa con un solo botón.
+- Consulta de CURP: abre gob.mx, rellena, presiona Buscar y lee la tabla **Datos del solicitante**; con el resultado se confirman solos la CURP, el nombre del titular, la nacionalidad y la fecha de nacimiento, y se ofrece **Copiar datos del CURP** (sin documento probatorio). Una CURP suelta no se confirma sin consultarla.
+- **Rellenar datos del checkout:** botón flotante que aparece **solo** en `/flujo-ventas/plan-sin-equipo/checkout/`. Completa el paso 1 con **datos de prueba aleatorios** (nombre, apellidos, correo, teléfono y fecha de un adulto) y elige la fecha en el calendario de la página. No escribe CURP, no marca el aviso de privacidad y no presiona Continuar. Ver `docs/checkout-form.md`.
+- **Follows de seguimiento:** si pasan 5 minutos sin respuesta del cliente, la ficha muestra **Enviar Follow** (azul claro) al lado de **Copiar datos de línea**. Copia al portapapeles, nunca envía. Hasta 3 follows si el cliente ya brindó un dato y 1 si no brindó nada; uno cada 5 minutos, sin repetir los ya enviados. Si ya se mandó el mensaje de gestión ("¡Tu gestión está en proceso!"), no se ofrece follow. Textos y lógica en `src/lib/follows.ts`.
 - FAQ: `json/respuestas_guardadas.json` es la semilla; se copia sola a `chrome.storage.local` al instalar y las FAQ nuevas se suman sin pisar ediciones.
 - Pendientes principales: probar la consulta de CP/CACs en la página real, probar comentarios/reglas reales y confirmar las recargas restantes. Ver `docs/pendientes.md`.

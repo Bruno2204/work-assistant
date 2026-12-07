@@ -124,12 +124,12 @@ describe('parsearFaqs', () => {
     expect(duplicado.advertencias.join(' ')).toContain('repetido');
   });
 
-  it('lee el archivo real del proyecto (244 respuestas)', () => {
+  it('lee el archivo real del proyecto (253 respuestas)', () => {
     const contenido = readFileSync('json/respuestas_guardadas.json', 'utf8');
     const resultado = parsearFaqs(contenido);
 
     expect(resultado.errores).toEqual([]);
-    expect(resultado.faqs).toHaveLength(244);
+    expect(resultado.faqs).toHaveLength(253);
 
     const costoSim = resultado.faqs.find((faq) => faq.id === 'p1');
     expect(costoSim?.respuesta).toContain('El retiro de la SIM es totalmente gratis');
@@ -157,6 +157,36 @@ describe('parsearFaqs', () => {
     const prepagoCosto = resultado.faqs.find((faq) => faq.id === 'prp3');
     expect(prepagoCosto?.respuesta).toContain('no tiene costo ni pago inicial');
     expect(prepagoCosto?.respuesta).toContain('recarga para activar');
+
+    const postPromo = resultado.faqs.find((faq) => faq.id === 'prp4');
+    expect(postPromo?.respuesta).toContain('4 GB para navegar con una vigencia de 14 días');
+
+    const recargaOpcional = resultado.faqs.find((faq) => faq.id === 'prp5');
+    expect(recargaOpcional?.respuesta).toContain('no es obligatorio');
+
+    const pro13Apps = resultado.faqs.find((faq) => faq.id === 'pro13apps');
+    expect(pro13Apps?.respuesta).toContain('datos ilimitados por 12 meses');
+    expect(pro13Apps?.respuesta).toContain('TikTok y Maps');
+
+    const anualMensual = resultado.faqs.find((faq) => faq.id === 'anual1');
+    expect(anualMensual?.respuesta).toContain('solo se pueden pagar mensualmente');
+
+    const planAnual = resultado.faqs.find((faq) => faq.id === 'anual2');
+    expect(planAnual?.respuesta).toContain('PRO 10');
+    expect(planAnual?.respuesta).toContain('línea nueva');
+
+    const sinSenal = resultado.faqs.find((faq) => faq.id === 'fq4');
+    expect(sinSenal?.respuesta).toContain('00:00');
+
+    const esimSinLinea = resultado.faqs.find((faq) => faq.id === 'esl1');
+    expect(esimSinLinea?.respuesta).toContain('deje de tener señal');
+
+    const hotspot = resultado.faqs.find((faq) => faq.id === 'hsp1');
+    expect(hotspot?.respuesta).toContain('Hotspot incluido sin costo');
+
+    const pro13Post = resultado.faqs.find((faq) => faq.id === 'pro13post');
+    expect(pro13Post?.respuesta).toContain('13 GB mensuales');
+    expect(pro13Post?.respuesta).toContain('WhatsApp, Instagram y Facebook');
 
     const utilizables = resultado.faqs.filter((faq) => faqUtilizable(faq));
     expect(utilizables.length).toBeGreaterThan(180);
@@ -231,10 +261,35 @@ describe('semilla de FAQ', () => {
   it('siembra el JSON del repo la primera vez', async () => {
     const faqs = await cargarFaqs();
 
-    expect(faqs).toHaveLength(244);
+    expect(faqs).toHaveLength(253);
     expect(faqs.some((faq) => faq.id === 'prp1')).toBe(true);
     expect(almacen.get('faqs:v1')).toBe(faqs);
     expect(almacen.has('faqs:semilla')).toBe(true);
+  });
+
+  it('siembra el mensaje de "otro día" y deja inactivas las de domicilio', async () => {
+    const faqs = await cargarFaqs();
+
+    expect(faqs.find((faq) => faq.id === 'dd10')?.respuesta).toContain('un día posterior');
+    for (const id of ['ccd', 'dd9']) {
+      expect(faqs.find((faq) => faq.id === id)?.estado).toBe('inactivo');
+    }
+
+    expect(faqsParaPrompt(faqs)).not.toContain('envio a domicilio');
+  });
+
+  it('apaga las FAQ de domicilio activas en una instalación previa', async () => {
+    await cargarFaqs();
+
+    const guardadas = almacen.get('faqs:v1') as FaqItem[];
+    const conDomicilioActivo = guardadas.map((faq) =>
+      faq.id === 'ccd' ? { ...faq, estado: 'activo' as const } : faq,
+    );
+    almacen.set('faqs:v1', conDomicilioActivo);
+
+    const faqs = await cargarFaqs();
+
+    expect(faqs.find((faq) => faq.id === 'ccd')?.estado).toBe('inactivo');
   });
 
   it('no vuelve a agregar una FAQ borrada si la semilla no cambió', async () => {

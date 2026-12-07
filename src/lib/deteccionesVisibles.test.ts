@@ -73,7 +73,7 @@ describe('deteccionesVisibles', () => {
     expect(visibles.map((item) => item.tipo)).toEqual(['curp']);
   });
 
-  it('en eSIM no pide confirmar el código postal', () => {
+  it('en eSIM no muestra el código postal', () => {
     const visibles = deteccionesVisibles(
       [deteccion('cp', '25140'), deteccion('cp', '91544')],
       {},
@@ -85,7 +85,7 @@ describe('deteccionesVisibles', () => {
     expect(visibles).toEqual([]);
   });
 
-  it('en prepago línea nueva eSIM tampoco pide el código postal', () => {
+  it('en prepago línea nueva eSIM tampoco muestra el código postal', () => {
     const visibles = deteccionesVisibles(
       [deteccion('cp', '25140')],
       {},
@@ -97,7 +97,47 @@ describe('deteccionesVisibles', () => {
     expect(visibles).toEqual([]);
   });
 
-  it('en CAC sí pide confirmar el código postal', () => {
+  it('en línea nueva no ofrece NIP ni código SMS', () => {
+    const visibles = deteccionesVisibles(
+      [
+        deteccion('nip', '1437', { contextual: true }),
+        deteccion('codigo', '1234', { vigencia: '28/11/26' }),
+        deteccion('correo', 'may@icloud.com'),
+      ],
+      {},
+      'pospago',
+      'linea_nueva',
+      'esim',
+    );
+
+    expect(visibles.map((item) => item.tipo)).toEqual(['correo']);
+  });
+
+  it('en prepago línea nueva eSIM tampoco ofrece NIP', () => {
+    const visibles = deteccionesVisibles(
+      [deteccion('nip', '1437', { contextual: true })],
+      {},
+      'prepago_nueva_esim',
+      null,
+      null,
+    );
+
+    expect(visibles).toEqual([]);
+  });
+
+  it('en portabilidad sí ofrece el NIP', () => {
+    const visibles = deteccionesVisibles(
+      [deteccion('nip', '1437', { contextual: true })],
+      {},
+      'pospago',
+      'portabilidad',
+      'esim',
+    );
+
+    expect(visibles.map((item) => item.tipo)).toEqual(['nip']);
+  });
+
+  it('en CAC muestra el código postal para consultar CACs', () => {
     const visibles = deteccionesVisibles(
       [deteccion('cp', '25140')],
       {},
@@ -109,7 +149,7 @@ describe('deteccionesVisibles', () => {
     expect(visibles.map((item) => item.tipo)).toEqual(['cp']);
   });
 
-  it('en prepago con portabilidad pide el código postal (va a CAC)', () => {
+  it('en prepago con portabilidad muestra el código postal (va a CAC)', () => {
     const visibles = deteccionesVisibles(
       [deteccion('cp', '25140')],
       {},

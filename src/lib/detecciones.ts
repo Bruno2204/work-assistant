@@ -64,11 +64,84 @@ export type OpcionesDeteccion = {
   pasoActual?: string | null;
 };
 
+/**
+ * Fecha de vigencia tal como la dicta el cliente: "30-11-26", "10/12/2026",
+ * "10 Dic", "10 de diciembre", "10/Dic/2026".
+ */
+const MESES_FECHA = 'ene|feb|mar|abr|may|jun|jul|ago|sep|set|oct|nov|dic';
+
+export const PATRON_FECHA_VIGENCIA =
+  `\\d{1,2}[\\/\\-]\\d{1,2}[\\/\\-]\\d{2,4}` +
+  `|\\d{1,2}[\\s\\/\\-]*(?:de\\s+)?(?:${MESES_FECHA})[a-z]*\\.?(?:[\\s\\/\\-]*(?:de\\s+|del\\s+)?\\d{4})?`;
+
+const RE_FECHA_SUELTA = new RegExp(`^(?:${PATRON_FECHA_VIGENCIA})\\.?$`, 'i');
+
 /** Fecha de vigencia tal como la dicta el cliente ("vigente al 30-11-26"). */
 export function vigenciaDeTexto(texto: string): string | undefined {
   return texto.match(
-    /\b(?:vigencia|vigente|vence|válido|valido)\b[^\d]{0,20}(?<!\d)(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})(?!\d)/i,
+    new RegExp(
+      `\\b(?:vigencia|vigente|vence|v[áa]lido)\\b[^\\d]{0,20}(?<!\\d)(${PATRON_FECHA_VIGENCIA})(?!\\d)`,
+      'i',
+    ),
   )?.[1];
+}
+
+/** Minúsculas y sin acentos, para comparar mensajes canónicos. */
+function normalizarParaComparar(texto: string): string {
+  return texto
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Mensajes canónicos del agente que ya confirman la modalidad de entrega.
+ * "No contamos con compatibilidad..." también menciona eSIM, por eso CAC
+ * se revisa primero para no marcar el equipo como compatible por error.
+ */
+export function modalidadConfirmadaDeTexto(
+  texto: string,
+): 'esim' | 'cac' | null {
+  const limpio = normalizarParaComparar(texto);
+
+  if (
+    /no contamos con compatibilidad con e-?sim/.test(limpio) ||
+    /continuamos con (una )?sim fisica/.test(limpio)
+  ) {
+    return 'cac';
+  }
+
+  if (/tu equipo es compatible con e-?sim/.test(limpio)) {
+    return 'esim';
+  }
+
+  return null;
+}
+
+/**
+ * NIP y vigencia en la misma línea, sin la palabra "vigente": "5531 12-12-2026",
+ * "5531 10/12/26", "5531 - 12 Dic 2026".
+ */
+const RE_NIP_CON_FECHA_SUELTA = new RegExp(
+  `^(\\d{4})\\s*[,\\-;\\s]\\s*(${PATRON_FECHA_VIGENCIA})\\.?$`,
+  'i',
+);
+
+/**
+ * Fecha suelta que el cliente manda como vigencia del NIP: una línea que es
+ * solo la fecha ("10/12/26"), sin la palabra "vigente", o la fecha que
+ * acompaña al NIP en su misma línea ("5531 12-12-2026").
+ */
+export function fechaSueltaDeTexto(texto: string): string | undefined {
+  for (const linea of texto.split(/\r?\n/)) {
+    const limpia = linea.trim();
+    if (RE_FECHA_SUELTA.test(limpia)) return limpia.replace(/\.$/, '');
+    const conNip = RE_NIP_CON_FECHA_SUELTA.exec(limpia);
+    if (conNip) return conNip[2]!;
+  }
+  return undefined;
 }
 
 function normalizarDn(valor: string): string {
@@ -141,7 +214,11 @@ export function detectarDatos(
     agregar({ tipo: 'linea_nueva', valor: 'línea nueva', contextual: false });
   }
 
-  if (/\be-?sim\b/i.test(texto)) {
+  const modalidadCanonica = modalidadConfirmadaDeTexto(texto);
+
+  // "No contamos con compatibilidad con eSIM" habla de eSIM solo para negarlo:
+  // en ese mensaje la modalidad válida es CAC, no eSIM.
+  if (/\be-?sim\b/i.test(texto) && modalidadCanonica !== 'cac') {
     agregar({ tipo: 'esim', valor: 'eSIM', contextual: false });
   }
 
@@ -176,25 +253,32 @@ export function detectarDatos(
     });
   }
 
-  // Vigencia del NIP/código: "vigencia 28/11/26" o "vigente al 30-11-26".
-  const vigencia = vigenciaDeTexto(texto);
+  // Vigencia del NIP/código: "vigencia 28/11/26", "vigente al 30-11-26" o una
+  // fecha suelta en su propia línea ("6140" y luego "10/12/26").
+  const vigencia = vigenciaDeTexto(texto) ?? fechaSueltaDeTexto(texto);
 
-  // NIP etiquetado: "NIP: 9357", "NIP ES 9357", "NIP 9357" (también con saltos).
+  // NIP etiquetado: "NIP: 9357", "NIP ES 9357", "NIP 9357" (también con saltos
+  // y con la vigencia en la misma línea: "NIP 9357 12-12-2026").
   const nipsEtiquetados: string[] = [];
   for (const coincidencia of texto.matchAll(
-    /\bnip\b[^\d]{0,25}(?<!\d)(\d{4})(?!\d)/gi,
+    new RegExp(
+      `\\bnip\\b[^\\d]{0,25}(?<!\\d)(\\d{4})(?!\\d)(?:\\s*[,\\-;]?\\s*(${PATRON_FECHA_VIGENCIA})(?!\\d))?`,
+      'gi',
+    ),
   )) {
     const valor = coincidencia[1]!;
+    const vigenciaLinea = coincidencia[2]?.replace(/\.$/, '') ?? vigencia;
     nipsEtiquetados.push(valor);
     agregar({
       tipo: 'nip',
       valor,
       contextual: paso !== 'p_nip',
-      ...(vigencia ? { vigencia } : {}),
+      ...(vigenciaLinea ? { vigencia: vigenciaLinea } : {}),
     });
   }
 
-  // NIP suelto: una línea con exactamente 4 dígitos, ni más ni menos.
+  // NIP suelto: una línea con exactamente 4 dígitos, ni más ni menos, o el NIP
+  // con su vigencia en la misma línea ("5531 12-12-2026").
   // Fuera de p_nip se sugiere igual, marcado como contextual, para que el
   // agente no lo copie a mano cuando el paso visible se quedó atrás.
   // El cliente suele pegar varios datos en un mismo mensaje (DN, NIP y correo,
@@ -205,24 +289,48 @@ export function detectarDatos(
     .split(/\r?\n/)
     .map((linea) => linea.trim())
     .filter((linea) => linea.length > 0);
-  const soloTraeNip = lineas.length === 1 && /^\d{4}$/.test(lineas[0]!);
+  const nipsEnLinea: { valor: string; vigencia?: string }[] = [];
+  for (const linea of lineas) {
+    const nipSuelto = /^(\d{4})$/.exec(linea);
+    if (nipSuelto) {
+      nipsEnLinea.push({ valor: nipSuelto[1]! });
+      continue;
+    }
+    const nipConFecha = RE_NIP_CON_FECHA_SUELTA.exec(linea);
+    if (nipConFecha) {
+      nipsEnLinea.push({ valor: nipConFecha[1]!, vigencia: nipConFecha[2]! });
+    }
+  }
   const tieneOtroDato = resultados.length > 0;
-  if (paso === 'p_nip' || tieneOtroDato || soloTraeNip) {
-    for (const linea of lineas) {
-      const nipSuelto = /^(\d{4})$/.exec(linea);
-      if (!nipSuelto) continue;
+  // "6140" + "10/12/26" o "5531 12-12-2026": el cliente manda el NIP y la
+  // vigencia sin la palabra "vigente". Se acepta igual que un NIP suelto.
+  const soloDatosDeNip =
+    lineas.length > 0 &&
+    lineas.every(
+      (linea) =>
+        /^\d{4}$/.test(linea) ||
+        RE_FECHA_SUELTA.test(linea) ||
+        RE_NIP_CON_FECHA_SUELTA.test(linea),
+    );
+  if (paso === 'p_nip' || tieneOtroDato || soloDatosDeNip) {
+    for (const { valor, vigencia: vigenciaLinea } of nipsEnLinea) {
+      const vigenciaNip = vigenciaLinea ?? vigencia;
       agregar({
         tipo: 'nip',
-        valor: nipSuelto[1]!,
+        valor,
         contextual: paso !== 'p_nip',
-        ...(vigencia ? { vigencia } : {}),
+        ...(vigenciaNip ? { vigencia: vigenciaNip } : {}),
       });
     }
   }
 
-  // Código SMS con vigencia: "6904 con vigencia 28/11/26" o "9357 vigente al 30-11-26".
+  // Código SMS con vigencia: "6904 con vigencia 28/11/26", "9357 vigente al
+  // 30-11-26" o "4178 vigencia 10 Dic".
   for (const coincidencia of texto.matchAll(
-    /(?<!\d)(\d{4})\s*(?:con\s+)?(?:vigencia|vigente(?:\s+al)?|vence|válido|valido)\b[^\d]{0,20}(?<!\d)(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})(?!\d)/gi,
+    new RegExp(
+      `(?<!\\d)(\\d{4})\\s*(?:con\\s+)?(?:vigencia|vigente(?:\\s+al)?|vence|v[áa]lido)\\b[^\\d]{0,20}(?<!\\d)(${PATRON_FECHA_VIGENCIA})(?!\\d)`,
+      'gi',
+    ),
   )) {
     // Si el código viene etiquetado como NIP, se queda como NIP.
     if (nipsEtiquetados.includes(coincidencia[1]!)) continue;
@@ -268,10 +376,17 @@ export function detectarEnMensajes(
   const recientesPrimero = [...mensajes].reverse();
 
   // El cliente suele mandar el código y la vigencia en mensajes separados
-  // ("7273" y luego "Es vigente 30-11-26"): la vigencia más nueva se comparte
-  // con el NIP/código que no traiga la suya.
+  // ("7273" y luego "10/12/26"): la vigencia más nueva se comparte con el
+  // NIP/código que no traiga la suya. La fecha suelta solo se toma de los
+  // mensajes del cliente, para no confundirla con una fecha de entrega.
   const vigenciaDelHilo = recientesPrimero
-    .map((mensaje) => vigenciaDeTexto(mensaje.texto))
+    .map(
+      (mensaje) =>
+        vigenciaDeTexto(mensaje.texto) ??
+        (mensaje.direccion === 'entrante'
+          ? fechaSueltaDeTexto(mensaje.texto)
+          : undefined),
+    )
     .find((vigencia): vigencia is string => Boolean(vigencia));
 
   const conVigencia = (deteccion: Deteccion): Deteccion => {

@@ -179,4 +179,10 @@ describe('esEsim', () => {
     expect(esEsim(estado({ stepId: 's_valida_equipo' }))).toBe(true);
     expect(esEsim(estado({ modalidad: 'cac' }))).toBe(false);
   });
+
+  it('con CAC ya elegido no es eSIM aunque el paso sea validar equipo', () => {
+    expect(
+      esEsim(estado({ modalidad: 'cac', stepId: 's_valida_equipo' })),
+    ).toBe(false);
+  });
 });

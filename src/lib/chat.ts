@@ -20,6 +20,12 @@ export type ChatState = {
   captured: DatosCapturados;
   lastSuggestionAt?: number;
   tipificacionSugerida?: string;
+  /**
+   * Claves de follows de seguimiento ya detectados en el chat. Se recuerdan
+   * para no volver a ofrecer uno que ya se mandó aunque salga de los últimos
+   * mensajes visibles.
+   */
+  followsEnviados?: string[];
 };
 
 export function crearEstadoChat(contactId: string): ChatState {

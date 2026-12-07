@@ -254,6 +254,10 @@ const PASOS_LEGACY: Record<string, string> = {
   n_ofrece_cac: 'n_cac_entrega',
   n_cac_acepta: 'n_cac_entrega',
   n_esim_incompatible: 'n_cac_entrega',
+  // La rama de envío a domicilio se retiró (2026-11-28): vuelve al paso CAC.
+  n_pide_domicilio: 'n_cac_entrega',
+  n_ofrece_domicilio: 'n_cac_entrega',
+  n_sin_cobertura: 'n_cac_entrega',
   s_datos_personales_linea_nueva: 's_datos_personales',
   s_datos_personales_prepago: 's_datos_personales',
 };

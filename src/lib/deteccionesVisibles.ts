@@ -10,7 +10,6 @@ export type ClaveCapturada = keyof Pick<
   | 'fechaNacimiento'
   | 'planElegido'
   | 'correo'
-  | 'cp'
   | 'dn'
   | 'dnContacto'
   | 'nip'
@@ -24,7 +23,6 @@ export const CLAVE_POR_TIPO: Partial<Record<TipoDato, ClaveCapturada>> = {
   fechaNacimiento: 'fechaNacimiento',
   plan: 'planElegido',
   correo: 'correo',
-  cp: 'cp',
   dn: 'dn',
   nip: 'nip',
   // Un código SMS de 4 dígitos con vigencia también se puede usar como NIP.
@@ -33,6 +31,14 @@ export const CLAVE_POR_TIPO: Partial<Record<TipoDato, ClaveCapturada>> = {
 
 export function claveDe(deteccion: Deteccion): ClaveCapturada | undefined {
   return CLAVE_POR_TIPO[deteccion.tipo];
+}
+
+/** Línea nueva no tiene NIP ni código SMS: la línea todavía no existe. */
+export function esLineaNueva(
+  producto: Producto | null,
+  rama: Rama | null,
+): boolean {
+  return rama === 'linea_nueva' || producto === 'prepago_nueva_esim';
 }
 
 /**
@@ -108,6 +114,12 @@ export function deteccionesVisibles(
       return false;
     }
     if (deteccion.tipo === 'cp' && !pideCodigoPostal(producto, modalidad)) {
+      return false;
+    }
+    if (
+      (deteccion.tipo === 'nip' || deteccion.tipo === 'codigo') &&
+      esLineaNueva(producto, rama)
+    ) {
       return false;
     }
     if (estaConfirmada(deteccion, capturados, producto, rama, modalidad)) {

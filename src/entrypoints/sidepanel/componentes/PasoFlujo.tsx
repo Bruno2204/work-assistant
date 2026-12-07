@@ -22,6 +22,8 @@ type Props = {
   planes: Plan[];
   sugerencia: string | null;
   tipificacion: Tipificacion | null;
+  /** CACs que devolvió la consulta de CP; null = todavía no hay consulta. */
+  cantidadCacs: number | null;
   copiado: string | null;
   onCambiarPaso: (pasoId: string) => void;
   onAplicarTransicion: (transicion: Transicion) => void;
@@ -34,6 +36,7 @@ export function PasoFlujo({
   planes,
   sugerencia,
   tipificacion,
+  cantidadCacs,
   copiado,
   onCambiarPaso,
   onAplicarTransicion,
@@ -54,8 +57,8 @@ export function PasoFlujo({
   // Un solo flujo: el mensaje cambia según producto, rama y entrega.
   const mensajes =
     estado.stepId === 'p_confirmo_plan' && plan
-      ? [{ texto: plan.textoCliente, etiqueta: 'Copiar oferta del plan' }]
-      : mensajesParaEstado(estado, variables);
+      ? [{ texto: plan.textoCliente, etiqueta: 'Oferta del plan' }]
+      : mensajesParaEstado({ ...estado, cantidadCacs }, variables);
 
   const pasoActualVisible = GRUPOS_FLUJO.some((grupo) =>
     grupo.pasos.some((item) => item.id === estado.stepId && !item.interno),
@@ -115,7 +118,7 @@ export function PasoFlujo({
           </p>
         ) : (
           <>
-            <div className="acciones-formulario">
+            <div className="acciones-mensajes">
               {mensajes.map((mensaje, indice) => (
                 <button
                   key={`${estado.stepId}-${indice}`}

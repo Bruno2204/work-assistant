@@ -253,7 +253,9 @@ export function Ajustes() {
           <span>Presionar "Buscar" automáticamente</span>
         </label>
         <p className="campo__ayuda">
-          Si aparece un captcha, el script se detiene y te avisa: lo resolvés vos a mano.
+          La extensión rellena la CURP, presiona "Buscar" y lee los datos del
+          solicitante. Una CURP suelta no se confirma hasta consultarla. Si aparece un
+          captcha, el script se detiene y te avisa: lo resolvés vos a mano.
         </p>
       </section>
 

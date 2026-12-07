@@ -1033,7 +1033,7 @@
       "paso_flujo": "cualquiera",
       "cuando_usar": "Cliente pide recoger su chip hoy",
       "tipo": "mensaje",
-      "texto": "No, no podemos asignar la recogida de tu chip para hoy. La fecha más cercana es a partir de mañana.",
+      "texto": "No, no podemos asignar la recogida de tu chip para hoy. La fecha más cercana es la fecha de entrega asignada.",
       "estado": "activo"
     },
     {
@@ -1041,9 +1041,9 @@
       "trigger": "fq3",
       "categoria": "portabilidad",
       "paso_flujo": "cualquiera",
-      "cuando_usar": "Cliente pregunta cuándo puede recoger su chip",
+      "cuando_usar": "Cliente pregunta cuál es la fecha más cercana para recoger su chip o si puede ser mañana",
       "tipo": "mensaje",
-      "texto": "La fecha más cercana para recoger tu chip es a partir de mañana.",
+      "texto": "La fecha más cercana para recoger tu chip es la fecha de entrega asignada.",
       "estado": "activo"
     },
     {
@@ -1051,9 +1051,9 @@
       "trigger": "fq4",
       "categoria": "portabilidad",
       "paso_flujo": "cualquiera",
-      "cuando_usar": "Cliente pregunta cuándo se queda sin señal",
+      "cuando_usar": "Cliente de portabilidad pregunta cuándo se queda sin señal",
       "tipo": "mensaje",
-      "texto": "Te quedarás sin señal solamente en la madrugada del día asignado para recoger tu chip.",
+      "texto": "Te quedarás sin señal a partir de las 00:00 hs del día de entrega.",
       "estado": "activo"
     },
     {
@@ -1600,6 +1600,16 @@
       "estado": "activo"
     },
     {
+      "id": "dd10",
+      "trigger": "dd10",
+      "categoria": "sim_fisica_cac",
+      "paso_flujo": "n_cac_entrega",
+      "cuando_usar": "Cliente no puede recoger la SIM el día asignado: ofrecer un día posterior",
+      "tipo": "mensaje",
+      "texto": "En ese caso, ¿qué día le acomoda para recoger su SIM? También podemos asignarle un día posterior si lo prefiere.",
+      "estado": "activo"
+    },
+    {
       "id": "ccd",
       "trigger": "ccd",
       "categoria": "domicilio",
@@ -1607,7 +1617,7 @@
       "cuando_usar": "Ofrecer envío a domicilio gratuito",
       "tipo": "mensaje",
       "texto": "Tambien contamos con envio a domicilio y es totalmente gratuito. La SIM llegaría de 3 a 5 dias hábiles, además usted se quedaría sin servicio despues de haber recibido su chip🤝",
-      "estado": "activo"
+      "estado": "inactivo"
     },
     {
       "id": "dd9",
@@ -1617,7 +1627,7 @@
       "cuando_usar": "Sin cobertura de envío en la zona del cliente",
       "tipo": "mensaje",
       "texto": "Disculpe, no contamos con cobertura de envio en su zona",
-      "estado": "activo"
+      "estado": "inactivo"
     },
     {
       "id": "es0",
@@ -1866,6 +1876,66 @@
       "estado": "activo"
     },
     {
+      "id": "prp4",
+      "trigger": "prp4",
+      "categoria": "prepago",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente de prepago pregunta qué recibe después de la promoción (mes 13 en portabilidad o mes 4 en línea nueva eSIM)",
+      "tipo": "mensaje",
+      "texto": "Cuando termina la promoción (12 meses en portabilidad o 3 meses en línea nueva eSIM), recargando $100 te brindamos 4 GB para navegar con una vigencia de 14 días. Además, cuentas con WhatsApp, Facebook, Messenger, Instagram, X (Twitter), Telegram, Snapchat, Pinterest, Spotify, Apple Music, Uber, Waze y Google Maps ilimitados, así como llamadas y mensajes ilimitados entre México, Estados Unidos, Canadá y Puerto Rico",
+      "estado": "activo"
+    },
+    {
+      "id": "prp5",
+      "trigger": "prp5",
+      "categoria": "prepago",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pregunta si es obligatorio recargar inmediatamente al terminar la recarga anterior",
+      "tipo": "mensaje",
+      "texto": "No, no es obligatorio realizar la recarga inmediatamente luego de acabar la anterior.",
+      "estado": "activo"
+    },
+    {
+      "id": "pro13apps",
+      "trigger": "pro13apps",
+      "categoria": "oferta",
+      "paso_flujo": "p_confirmo_plan",
+      "cuando_usar": "Cliente pregunta si el Plan PRO 13 ILIMITADO incluye TikTok, Maps u otras apps ilimitadas",
+      "tipo": "mensaje",
+      "texto": "Sí, el Plan PRO 13 ILIMITADO incluye datos ilimitados por 12 meses para todas las apps, incluyendo TikTok y Maps.",
+      "estado": "activo"
+    },
+    {
+      "id": "pro13post",
+      "trigger": "pro13post",
+      "categoria": "oferta",
+      "paso_flujo": "p_confirmo_plan",
+      "cuando_usar": "Cliente pregunta qué recibe en el Plan PRO 13 después de los 12 meses",
+      "tipo": "mensaje",
+      "texto": "En el Plan PRO 13, después de los 12 meses recibes 13 GB mensuales, con WhatsApp, Instagram y Facebook ilimitados permanentemente.",
+      "estado": "activo"
+    },
+    {
+      "id": "anual1",
+      "trigger": "anual1",
+      "categoria": "facturacion_costos",
+      "paso_flujo": "p_confirmo_plan",
+      "cuando_usar": "Cliente pregunta si un plan mensual (ej. PRO 30) se puede pagar anual",
+      "tipo": "mensaje",
+      "texto": "No, los planes mensuales solo se pueden pagar mensualmente, con cargo recurrente.",
+      "estado": "activo"
+    },
+    {
+      "id": "anual2",
+      "trigger": "anual2",
+      "categoria": "oferta",
+      "paso_flujo": "p_confirmo_plan",
+      "cuando_usar": "Cliente pregunta si hay planes anuales o quiere pagar anual",
+      "tipo": "mensaje",
+      "texto": "Solo contamos con el Plan PRO 10 anual, y es exclusivo para línea nueva.",
+      "estado": "activo"
+    },
+    {
       "id": "es2",
       "trigger": "es2",
       "categoria": "esim",
@@ -1903,6 +1973,26 @@
       "cuando_usar": "Cliente dice que no encuentra el EID o que ya deslizó el cuadro: pedir que vuelva a deslizar y verificar",
       "tipo": "mensaje",
       "texto": "¿Puede deslizar el cuadro hacia abajo? Necesito verificar que cuentes con el codigo EID para continuar con eSIM.",
+      "estado": "activo"
+    },
+    {
+      "id": "esl1",
+      "trigger": "esl1",
+      "categoria": "esim",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente con portabilidad pospago eSIM pregunta cómo sabe cuándo se queda sin línea",
+      "tipo": "mensaje",
+      "texto": "Puedes identificarlo cuando tu línea actual deje de tener señal y ya no puedas realizar llamadas, enviar SMS ni utilizar datos móviles",
+      "estado": "activo"
+    },
+    {
+      "id": "hsp1",
+      "trigger": "hsp1",
+      "categoria": "oferta",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pregunta si el plan o la recarga incluye hotspot",
+      "tipo": "mensaje",
+      "texto": "Sí, cuenta con Hotspot incluido sin costo adicional, para que puedas compartir internet a otros dispositivos sin inconvenientes",
       "estado": "activo"
     },
     {

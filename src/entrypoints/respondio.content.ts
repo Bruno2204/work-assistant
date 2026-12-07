@@ -3,7 +3,9 @@ import { browser } from 'wxt/browser';
 import { escribirProductoCampo } from '@/content/campoProducto';
 import { insertarTextoEnCompositor } from '@/content/insertar';
 import { leerEstado } from '@/content/leerEstado';
+import { crearMarcadorDeMensajes } from '@/content/seguimientoMensajes';
 import { esMensajeBackground } from '@/lib/protocolo';
+import type { EstadoRespondio } from '@/lib/respondio';
 
 type ContextoContent = {
   readonly isValid: boolean;
@@ -23,12 +25,19 @@ function iniciar(ctx: ContextoContent) {
   let ultimoEnviado = '';
   let temporizador: number | undefined;
   let observador: MutationObserver | undefined;
+  const marcarMensajes = crearMarcadorDeMensajes();
+
+  /** Estado leído de la página, con la hora en que se vio cada mensaje. */
+  function leerEstadoActual(): EstadoRespondio {
+    const estado = leerEstado(document);
+    return { ...estado, mensajes: marcarMensajes(estado.mensajes) };
+  }
 
   function publicar(forzado = false) {
     // Tras recargar la extensión este contexto queda huérfano: se apaga solo.
     if (!ctx.isValid) return;
 
-    const estado = leerEstado(document);
+    const estado = leerEstadoActual();
     const serializado = JSON.stringify(estado);
     if (!forzado && serializado === ultimoEnviado) return;
 
@@ -66,7 +75,7 @@ function iniciar(ctx: ContextoContent) {
     if (!ctx.isValid || !esMensajeBackground(mensaje)) return;
 
     if (mensaje.tipo === 'content:pedirEstado') {
-      const estado = leerEstado(document);
+      const estado = leerEstadoActual();
       publicar(true);
       responder(estado);
       return;

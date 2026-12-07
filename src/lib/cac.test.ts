@@ -5,6 +5,7 @@ import {
   esUrlCac,
   parsearDireccion,
   textoCac,
+  textoCacs,
   URL_CAC,
   type Cac,
 } from './cac';
@@ -83,6 +84,42 @@ describe('textoCac', () => {
     expect(esCac(cac)).toBe(true);
     expect(esCac({ ...cac, cp: 14300 })).toBe(false);
     expect(esCac(null)).toBe(false);
+  });
+});
+
+describe('textoCacs', () => {
+  const cac = (nombre: string, direccion: string): Cac => ({
+    id: nombre,
+    nombre,
+    direccion,
+    calle: '',
+    colonia: '',
+    municipio: '',
+    estado: '',
+    cp: '',
+  });
+
+  it('arma la lista completa con nombre, dirección y separación entre CACs', () => {
+    const texto = textoCacs([
+      cac('Mini CAC Monarcas', 'Calle: Calzada De Los Monarcas 299, Cp: 21354'),
+      cac('CAC Galerias Del Valle', 'Calle: Blvd. Lazaro Cardenas 2200, Cp: 21220'),
+    ]);
+
+    expect(texto).toBe(
+      'Mini CAC Monarcas\n\nCalle: Calzada De Los Monarcas 299, Cp: 21354' +
+        '\n\n\n' +
+        'CAC Galerias Del Valle\n\nCalle: Blvd. Lazaro Cardenas 2200, Cp: 21220',
+    );
+  });
+
+  it('con un solo CAC no agrega separadores de más', () => {
+    expect(textoCacs([cac('CAC Acoxpa', 'Calle: Av. Acoxpa 430')])).toBe(
+      'CAC Acoxpa\n\nCalle: Av. Acoxpa 430',
+    );
+  });
+
+  it('sin CACs devuelve texto vacío', () => {
+    expect(textoCacs([])).toBe('');
   });
 });
 

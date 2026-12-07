@@ -27,6 +27,29 @@ Los eventos de workflow/lifecycle también son `.message--item`, pero **no tiene
 </div>
 ```
 
+## 1b. Lista de conversaciones (hora del último mensaje)
+
+| Elemento | Selector |
+|---|---|
+| Ítem seleccionado | `a.conversation-list--item[selected="true"], a.conversation-list--item[aria-current="page"]` |
+| Contenedor interno | `[data-pw="link-convo-item"]` |
+| ID del contacto | `data-id` en el `<a>` |
+| Hora del último mensaje | texto corto `HH:MM AM/PM` dentro del ítem |
+
+**Ojo:** `data-pw="link-convo-item"` está en el `<div>` interno, no en el `<a>`. El `<a>` es el que lleva `selected="true"`, `aria-current="page"` y `data-id`.
+
+```html
+<a class="conversation-list--item" selected="true" aria-current="page" data-id="123456">
+  <div data-pw="link-convo-item" data-id="123456">
+    ...
+    <span data-ui-component="text" class="dls:txt-caption dls:min-w-max">10:56 AM</span>
+    <p data-ui-component="text">…</p>
+  </div>
+</a>
+```
+
+La extensión usa esa hora para el **último mensaje del chat seleccionado** y de ahí mide los 5 minutos del follow. El `preview` también puede ser una hora, pero la hora real aparece antes en el ítem.
+
 ## 2. Comentarios internos (clave)
 
 | Elemento | Selector |

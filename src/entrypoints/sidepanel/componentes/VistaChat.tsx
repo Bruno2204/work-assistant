@@ -4,7 +4,12 @@ import { cargarAjustes, type Ajustes } from '@/lib/ajustes';
 import { cargarPlanes, cargarReglas } from '@/lib/almacenamiento';
 import { esResultadoCp, type ResultadoCp } from '@/lib/cac';
 import { type ChatState, type ClientProfile } from '@/lib/chat';
-import { detectarDatos, detectarEnMensajes, type Deteccion } from '@/lib/detecciones';
+import {
+  detectarDatos,
+  detectarEnMensajes,
+  modalidadConfirmadaDeTexto,
+  type Deteccion,
+} from '@/lib/detecciones';
 import { enmascarar } from '@/lib/enmascarar';
 import {
   MENSAJE_CORREO_ESIM,
@@ -13,11 +18,14 @@ import {
   MENSAJE_PASAPORTE,
   MENSAJE_TITULAR_ALTERNO,
   MENSAJE_TITULAR_DISTINTO,
+  esPasoDeCac,
   renderMensaje,
   tituloPaso,
 } from '@/lib/flujo';
 import { esCorreoEsimValido } from '@/lib/correoEsim';
 import { edadDesdeTexto } from '@/lib/edad';
+import { detectarFollowsEnviados, followPendiente } from '@/lib/follows';
+import type { Identificacion } from '@/lib/identificacion';
 import { esExtranjero } from '@/lib/nacionalidad';
 import type { ReglaFlujo } from '@/lib/reglas';
 import { extraerReplyParcial } from '@/lib/llm/parcial';
@@ -28,6 +36,7 @@ import {
   cambiarPaso,
   cambiarProducto,
   cambiarRama,
+  corregirRamaPorDn,
   PASOS_FASE1,
   pasoPorDatosCapturados,
   solicitudPortabilidadPendiente,
@@ -40,12 +49,14 @@ import { detectarPlanes } from '@/lib/planes';
 import { buscarPlan, esEsim, etiquetaProducto } from '@/lib/producto';
 import {
   esEstadoPanel,
+  esResultadoCurp,
   esResultadoInsercion,
   esResultadoResumen,
   esResultadoSugerencia,
   esSugerenciaParcial,
   type EstadoPanel,
 } from '@/lib/protocolo';
+import type { DatosCurpPagina, ResultadoCurp } from '@/lib/gobmx';
 import type { ResultadoInsercion } from '@/lib/respondio';
 import type { Plan } from '@/lib/types';
 import { AvisoRegla } from './AvisoRegla';
@@ -55,12 +66,21 @@ import {
   pideCodigoPostal,
   type ClaveCapturada,
 } from '@/lib/deteccionesVisibles';
+import { DatosCac } from './DatosCac';
 import { DatosDetectados } from './DatosDetectados';
-import { DatosLinea } from './DatosLinea';
+import { DatosManuales, type ClaveDatoManual } from './DatosManuales';
 import { FichaCliente } from './FichaCliente';
 import { PasoFlujo } from './PasoFlujo';
 
 type SeccionSinRespondio = 'planes' | 'clientes' | 'reglas' | 'faq' | 'ajustes';
+
+/** Última consulta de CURP hecha desde el panel. */
+type CurpConsultada = {
+  curp: string;
+  /** Chat en el que se consultó: no se aplica en otro chat. */
+  contacto: string | null;
+  resultado: ResultadoCurp;
+};
 
 /** Pasos de datos personales que no pueden ir antes de la fase 1. */
 const PASOS_DE_DATOS = new Set(['s_datos_personales']);
@@ -95,6 +115,7 @@ export function VistaChat({ onIrASeccion }: Props = {}) {
   const [reglas, setReglas] = useState<ReglaFlujo[]>([]);
   const [consultandoCurp, setConsultandoCurp] = useState<string | null>(null);
   const [recargandoCurp, setRecargandoCurp] = useState(false);
+  const [resultadoCurp, setResultadoCurp] = useState<CurpConsultada | null>(null);
   const [consultandoCp, setConsultandoCp] = useState<string | null>(null);
   const [resultadoCp, setResultadoCp] = useState<{
     cp: string;
@@ -104,9 +125,12 @@ export function VistaChat({ onIrASeccion }: Props = {}) {
   const [resultadoCorreoEsim, setResultadoCorreoEsim] =
     useState<ResultadoInsercion | null>(null);
   const [copiadoDato, setCopiadoDato] = useState<string | null>(null);
+  const [ahoraFollow, setAhoraFollow] = useState(() => Date.now());
 
   const listaMensajes = useRef<HTMLDivElement>(null);
   const solicitudActual = useRef<string | null>(null);
+  const curpAplicada = useRef<CurpConsultada | null>(null);
+  const modalidadAplicada = useRef<string | null>(null);
 
   useEffect(() => {
     let activo = true;
@@ -156,6 +180,25 @@ export function VistaChat({ onIrASeccion }: Props = {}) {
     estadoChat?.modalidad ?? null,
   );
   const resultadoCpVisible = necesitaCp ? resultadoCp : null;
+  // Una consulta de CURP solo vale para el chat en el que se hizo.
+  const resultadoCurpVisible =
+    resultadoCurp && resultadoCurp.contacto === contactId ? resultadoCurp : null;
+  const cantidadCacs =
+    resultadoCpVisible?.resultado.ok === true
+      ? resultadoCpVisible.resultado.cacs.length
+      : null;
+
+  // Follow de seguimiento: solo después de 5 minutos sin respuesta del cliente.
+  const follow = estadoChat
+    ? followPendiente({
+        mensajes: estado?.mensajes ?? [],
+        captured: estadoChat.captured,
+        producto: estadoChat.producto,
+        planElegido: estadoChat.captured.planElegido,
+        enviados: estadoChat.followsEnviados,
+        ahora: ahoraFollow,
+      })
+    : null;
 
   useEffect(() => {
     if (!necesitaCp) setResultadoCp(null);
@@ -199,6 +242,16 @@ export function VistaChat({ onIrASeccion }: Props = {}) {
 
     return [...deMensajes, ...extras, ...dePlanes];
   }, [estado?.mensajes, estado?.comentarios, estadoChat?.stepId, planes]);
+
+  // El mensaje canónico más reciente que ya define la modalidad ("equipo
+  // compatible con eSIM" o "no contamos con compatibilidad... SIM física").
+  const modalidadConfirmada = useMemo(() => {
+    for (const mensaje of [...(estado?.mensajes ?? [])].reverse()) {
+      const modalidad = modalidadConfirmadaDeTexto(mensaje.texto);
+      if (modalidad) return { modalidad, mensajeId: mensaje.id };
+    }
+    return null;
+  }, [estado?.mensajes]);
 
   const hayNip = detecciones.some(
     (deteccion) => deteccion.tipo === 'nip' || deteccion.tipo === 'codigo',
@@ -350,6 +403,49 @@ export function VistaChat({ onIrASeccion }: Props = {}) {
     });
   }, [perfil, ajustes]);
 
+  // Los follows que ya aparecen en el chat se recuerdan en la ficha para no
+  // volver a ofrecerlos aunque queden fuera de los últimos 20 mensajes.
+  const followsDetectados = useMemo(
+    () => detectarFollowsEnviados(estado?.mensajes ?? []),
+    [estado?.mensajes],
+  );
+
+  useEffect(() => {
+    if (!perfil || followsDetectados.length === 0) return;
+
+    const guardados = new Set(perfil.state.followsEnviados ?? []);
+    const faltan = followsDetectados.filter((clave) => !guardados.has(clave));
+    if (faltan.length === 0) return;
+
+    actualizarEstado((previo) => ({
+      ...previo,
+      followsEnviados: [
+        ...new Set([...(previo.followsEnviados ?? []), ...faltan]),
+      ],
+    }));
+  }, [perfil, followsDetectados]);
+
+  // Los mensajes canónicos del agente ("equipo compatible con eSIM" o "no
+  // contamos con compatibilidad... SIM física") ya confirman la modalidad: se
+  // aplican solos, sin pedir confirmación, y el paso sigue el flujo.
+  useEffect(() => {
+    if (!perfil || !modalidadConfirmada) return;
+
+    const clave = `${perfil.contactId}:${modalidadConfirmada.mensajeId}`;
+    if (modalidadAplicada.current === clave) return;
+    modalidadAplicada.current = clave;
+
+    if (perfil.state.modalidad === modalidadConfirmada.modalidad) return;
+
+    actualizarEstado((previo) => {
+      const siguiente = conEtiquetaProducto(
+        cambiarModalidad(previo, modalidadConfirmada.modalidad),
+      );
+      const sugerido = sugerirPaso(siguiente);
+      return sugerido ? { ...siguiente, stepId: sugerido } : siguiente;
+    });
+  }, [perfil, modalidadConfirmada]);
+
   // El bloque de CURP pegado (comentario naranja) se confirma directamente:
   // son datos del gobierno y no hace falta que el agente los revise uno por uno.
   useEffect(() => {
@@ -390,6 +486,20 @@ export function VistaChat({ onIrASeccion }: Props = {}) {
       return sugerido ? { ...siguiente, stepId: sugerido } : siguiente;
     });
   }, [perfil, bloqueCurpDetectado]);
+
+  // Los datos de una consulta a gob.mx se aplican una sola vez por consulta,
+  // en cuanto la ficha está cargada. No se reaplican para no pisar una
+  // corrección manual posterior.
+  useEffect(() => {
+    if (!perfil || !resultadoCurpVisible) return;
+    if (curpAplicada.current === resultadoCurpVisible) return;
+
+    const { resultado } = resultadoCurpVisible;
+    if (!resultado.ok || !resultado.datos) return;
+
+    curpAplicada.current = resultadoCurpVisible;
+    aplicarDatosCurp(resultado.datos);
+  }, [perfil, resultadoCurpVisible]);
 
   // Nacionalidad y fecha de nacimiento del bloque de CURP se guardan solas:
   // solo sirven para avisar de extranjeros y de menores de edad. Si no aplica
@@ -460,12 +570,20 @@ export function VistaChat({ onIrASeccion }: Props = {}) {
     setResultado(null);
     setConsultandoCurp(null);
     setRecargandoCurp(false);
+    setResultadoCurp(null);
+    curpAplicada.current = null;
     setCopiadoDato(null);
     setCopiadoTexto(null);
   }, [contactId, contactoActual]);
 
   // Escritura de Producto desactivada a pedido (2026-11-25). El escritor
   // seguro queda en `src/content/campoProducto.ts` para una futura reactivación.
+
+  // Reloj para que el botón de follow aparezca solo al cumplirse los 5 minutos.
+  useEffect(() => {
+    const intervalo = window.setInterval(() => setAhoraFollow(Date.now()), 10_000);
+    return () => window.clearInterval(intervalo);
+  }, []);
 
   // Cronómetro mientras el modelo genera.
   useEffect(() => {
@@ -725,9 +843,10 @@ export function VistaChat({ onIrASeccion }: Props = {}) {
         captured.lineaActiva = true;
       }
 
+      // Un DN a portar manda sobre la rama: línea nueva se corrige a porta.
       const conDato: ChatState =
-        clave === 'dn' && previo.branch !== 'linea_nueva'
-          ? { ...previo, captured, branch: 'portabilidad' }
+        clave === 'dn'
+          ? corregirRamaPorDn({ ...previo, captured })
           : { ...previo, captured };
 
       // Al confirmar un dato, avanza solo si el flujo ya lo pedía.
@@ -769,6 +888,45 @@ export function VistaChat({ onIrASeccion }: Props = {}) {
       const captured = { ...previo.captured };
       if (texto.trim()) captured.productoTexto = texto;
       else delete captured.productoTexto;
+
+      return { ...previo, captured };
+    });
+  }
+
+  /** Edición manual de datos: corrige lo capturado sin mover el paso. */
+  function cambiarDatoManual(clave: ClaveDatoManual, valor: string) {
+    actualizarEstado((previo) => {
+      const captured = { ...previo.captured };
+      if (valor.trim()) captured[clave] = valor;
+      else delete captured[clave];
+
+      // Escribir el DN a portar corrige el producto: ya no es línea nueva.
+      if (clave === 'dn') {
+        return conEtiquetaProducto(corregirRamaPorDn({ ...previo, captured }));
+      }
+
+      return { ...previo, captured };
+    });
+  }
+
+  function cambiarIdentificacionManual(valor: Identificacion | undefined) {
+    actualizarEstado((previo) => {
+      const captured = { ...previo.captured };
+      if (valor) captured.identificacion = valor;
+      else delete captured.identificacion;
+
+      return { ...previo, captured };
+    });
+  }
+
+  function cambiarBanderaManual(
+    clave: 'lineaActiva' | 'titularDistinto',
+    valor: boolean,
+  ) {
+    actualizarEstado((previo) => {
+      const captured = { ...previo.captured };
+      if (valor) captured[clave] = true;
+      else delete captured[clave];
 
       return { ...previo, captured };
     });
@@ -907,16 +1065,81 @@ export function VistaChat({ onIrASeccion }: Props = {}) {
     }
   }
 
+  /** Oculta el bloque de resultado y deja limpia la pestaña de gob.mx. */
+  function quitarResultadoCurp() {
+    const datos =
+      resultadoCurp?.resultado.ok === true
+        ? resultadoCurp.resultado.datos
+        : undefined;
+
+    // Si el agente quitó el bloque antes de que corriera el efecto, se aplican
+    // igual los datos para que no vuelva a aparecer la tarjeta de la CURP.
+    if (datos && resultadoCurp && curpAplicada.current !== resultadoCurp) {
+      curpAplicada.current = resultadoCurp;
+      aplicarDatosCurp(datos);
+    }
+
+    setResultadoCurp(null);
+    if (!datos) return;
+
+    // Si gob.mx sigue mostrando el resultado, se recarga para no dejar los
+    // datos en pantalla y que la próxima consulta arranque desde el formulario.
+    void browser.runtime
+      .sendMessage({ tipo: 'panel:limpiarCurp' })
+      .catch(() => {
+        // La pestaña puede estar cerrada: no hay nada que limpiar.
+      });
+  }
+
+  /** Carga en la ficha los datos que devolvió gob.mx (ya verificados). */
+  function aplicarDatosCurp(datos: DatosCurpPagina) {
+    actualizarEstado((previo) => {
+      const captured = {
+        ...previo.captured,
+        curp: datos.curp,
+        nombreTitular: datos.nombreCompleto,
+      };
+
+      if (datos.nacionalidad) captured.nacionalidad = datos.nacionalidad;
+      if (datos.fechaNacimiento) {
+        captured.fechaNacimiento = datos.fechaNacimiento;
+      }
+
+      // Igual que al confirmar a mano: el paso actual sigue a los datos
+      // capturados (y dispara los avisos de extranjero o menor de edad).
+      const siguiente: ChatState = { ...previo, captured };
+      const sugerido = sugerirPaso(siguiente);
+      return sugerido ? { ...siguiente, stepId: sugerido } : siguiente;
+    });
+  }
+
   async function consultarCurp(curp: string) {
     setConsultandoCurp(curp);
+    setResultadoCurp(null);
 
     try {
-      await browser.runtime.sendMessage({
+      const respuesta: unknown = await browser.runtime.sendMessage({
         tipo: 'panel:consultarCurp',
         curp,
       });
+
+      const resultado: ResultadoCurp = esResultadoCurp(respuesta)
+        ? respuesta
+        : { ok: false, motivo: 'Respuesta inesperada de la extensión.' };
+
+      setResultadoCurp({ curp, contacto: contactId, resultado });
+
+      // La CURP sola no se confirma: los datos se aplican solos cuando hay
+      // ficha cargada (ver efecto de `resultadoCurp`).
     } catch {
-      // El resultado se revisa en la pestaña de gob.mx.
+      setResultadoCurp({
+        curp,
+        contacto: contactId,
+        resultado: {
+          ok: false,
+          motivo: 'No se pudo comunicar con la extensión.',
+        },
+      });
     } finally {
       setConsultandoCurp(null);
     }
@@ -932,12 +1155,22 @@ export function VistaChat({ onIrASeccion }: Props = {}) {
         cp,
       });
 
-      setResultadoCp({
-        cp,
-        resultado: esResultadoCp(respuesta)
-          ? respuesta
-          : { ok: false, motivo: 'Respuesta inesperada de la extensión.' },
-      });
+      const resultado: ResultadoCp = esResultadoCp(respuesta)
+        ? respuesta
+        : { ok: false, motivo: 'Respuesta inesperada de la extensión.' };
+
+      setResultadoCp({ cp, resultado });
+
+      // Buscar CACs define la entrega: el flujo pasa solo al paso de CAC.
+      // El CP no se guarda: solo sirvió para consultar los centros.
+      if (resultado.ok && resultado.buscarPresionado) {
+        actualizarEstado((previo) => {
+          const siguiente = conEtiquetaProducto(
+            cambiarModalidad(previo, 'cac'),
+          );
+          return { ...siguiente, stepId: 'n_cac_entrega' };
+        });
+      }
     } catch {
       setResultadoCp({
         cp,
@@ -1058,6 +1291,7 @@ export function VistaChat({ onIrASeccion }: Props = {}) {
           nombreChat={estado.chat?.nombre ?? ''}
           cantidadMensajes={estado.mensajes.length}
           planes={planes}
+          follow={follow}
           onActualizar={actualizar}
           onAgregarNota={agregarNota}
           onEditarNota={editarNota}
@@ -1082,7 +1316,7 @@ export function VistaChat({ onIrASeccion }: Props = {}) {
         </section>
       )}
 
-      {(hayDeteccionesPendientes || resultadoCpVisible) && (
+      {(hayDeteccionesPendientes || resultadoCpVisible || resultadoCurpVisible) && (
         <section className="tarjeta">
           <h2>Datos detectados</h2>
           <DatosDetectados
@@ -1093,6 +1327,7 @@ export function VistaChat({ onIrASeccion }: Props = {}) {
             modalidad={estadoChat?.modalidad ?? null}
             consultandoCurp={consultandoCurp}
             recargandoCurp={recargandoCurp}
+            resultadoCurp={resultadoCurpVisible}
             consultandoCp={consultandoCp}
             resultadoCp={resultadoCpVisible}
             copiado={copiadoDato}
@@ -1100,6 +1335,7 @@ export function VistaChat({ onIrASeccion }: Props = {}) {
             onCopiar={(texto) => void copiarDato(texto)}
             onConsultarCurp={(curp) => void consultarCurp(curp)}
             onRecargarCurp={() => void recargarCurp()}
+            onQuitarCurp={quitarResultadoCurp}
             onConsultarCp={(cp) => void consultarCp(cp)}
           />
         </section>
@@ -1170,17 +1406,6 @@ export function VistaChat({ onIrASeccion }: Props = {}) {
         />
       )}
 
-      {estadoChat && (
-        <>
-          <DatosLinea
-            key={`linea-${estadoChat.contactId}`}
-            estado={estadoChat}
-            onCambiarPaso={manejarCambioPaso}
-            onInsertarMensaje={insertarEnRespondio}
-          />
-        </>
-      )}
-
       {correoEsimInvalido && (
         <section className="tarjeta">
           <h2>Correo incompatible con eSIM</h2>
@@ -1222,6 +1447,7 @@ export function VistaChat({ onIrASeccion }: Props = {}) {
           planes={planes}
           sugerencia={sugerenciaPaso}
           tipificacion={tipificacionFlujo}
+          cantidadCacs={cantidadCacs}
           copiado={copiadoTexto}
           onCambiarPaso={manejarCambioPaso}
           onAplicarTransicion={manejarTransicion}
@@ -1230,6 +1456,14 @@ export function VistaChat({ onIrASeccion }: Props = {}) {
         />
       ) : (
         <p className="cargando">Cargando paso del flujo…</p>
+      )}
+
+      {estadoChat && esPasoDeCac(estadoChat.stepId) && (
+        <DatosCac
+          key={contactId ?? 'sin-contacto'}
+          copiado={copiadoDato}
+          onCopiar={(texto) => void copiarDato(texto)}
+        />
       )}
 
       {estado.problemas.length > 0 && (
@@ -1392,6 +1626,15 @@ export function VistaChat({ onIrASeccion }: Props = {}) {
             <p className="aviso aviso--error">{resultado.motivo}</p>
           ))}
       </section>
+
+      {estadoChat && (
+        <DatosManuales
+          estado={estadoChat}
+          onCambiarDato={cambiarDatoManual}
+          onCambiarIdentificacion={cambiarIdentificacionManual}
+          onCambiarBandera={cambiarBanderaManual}
+        />
+      )}
 
       <details
         className="tarjeta mensajes-recientes"

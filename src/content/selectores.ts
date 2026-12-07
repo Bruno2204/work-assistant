@@ -10,6 +10,15 @@ export const SELECTORES = {
   contenedorChat: '[contactid]',
   /** Scroll con los mensajes. */
   hilo: '[data-pw="messages-thread-scroll"]',
+  /**
+   * Ítem de la lista de conversaciones. El chat actual es el `<a>` con
+   * `selected="true"` y/o `aria-current="page"`; su `data-id` es el contacto.
+   * El `data-pw="link-convo-item"` vive en el div interno, no en el `<a>`.
+   */
+  conversacionSeleccionada:
+    'a.conversation-list--item[selected="true"], a.conversation-list--item[aria-current="page"]',
+  /** Textos del ítem; la hora del último mensaje es un "HH:MM AM/PM" corto. */
+  textoItemConversacion: '[data-ui-component="text"]',
   /** Cada fila del hilo (mensajes, eventos de workflow, etc.). */
   itemMensaje: '.message--item',
   /**
@@ -34,6 +43,25 @@ export const SELECTORES = {
 export const MAX_MENSAJES = 20;
 
 /**
+ * Selectores de la consulta de CURP en gob.mx (Ember + tabla HTML).
+ * El resultado se pinta en `section.results`; la primera tabla es
+ * "Datos del solicitante" y la segunda "Datos del documento probatorio".
+ */
+export const SELECTORES_CURP = {
+  campoCurp: '#curpinput',
+  botonBuscar: '#searchButton',
+  resultados: 'section.results',
+  panelResultado: 'section.results .panel',
+  tituloPanel: 'h4',
+  filaTabla: 'table tr',
+  /** Contenedores donde la página agrega los avisos de error. */
+  contenedorError: '#errorLog, #errorLogResult',
+  alertaError: '.alert-danger, .alert-warning',
+  /** Modal de avisos de RENAPO (CURP no localizada, etc.). */
+  modalAviso: '#modalMessage',
+} as const;
+
+/**
  * Selectores de la página de CACs de la tienda Movistar.
  * El input es Knockout y bloquea pegar/Delete: se escribe dígito por dígito.
  *
@@ -54,4 +82,33 @@ export const SELECTORES_CAC = {
   radio: 'input.geo-cac-elocker-option__radio-input',
   /** Icono de advertencia del CP (se muestra si el CP no es válido). */
   iconoError: '#iconPostalCode',
+} as const;
+
+/**
+ * Selectores del paso "Datos personales" del checkout de la tienda Movistar
+ * (`/flujo-ventas/plan-sin-equipo/checkout/`).
+ *
+ * El campo de la fecha es `readonly` y abre un calendario propio: la fecha se
+ * elige con los `<select>` de año y mes y con los días que pinta la página
+ * (`#days-container`), no escribiendo en el input. Ver `content/checkout.ts`.
+ */
+export const SELECTORES_CHECKOUT = {
+  /** Contenedor del paso 1; se oculta al avanzar. */
+  pasoDatos: '#userData',
+  nombre: '#nombre',
+  apellidoPaterno: '#apellido-paterno',
+  apellidoMaterno: '#apellido-materno',
+  correo: '#correo',
+  telefono: '#telefono',
+  fechaNacimiento: '#fecha-nacimiento',
+  sexo: '#select-gender',
+  estadoNacimiento: '#select-state',
+  aceptaPrivacidad: '#acceptPrivacy',
+  /** Calendario de escritorio (el mismo DOM se usa en mobile). */
+  calendario: '#calendar-desktop',
+  calendarioAnio: '#year-select',
+  calendarioMes: '#month-select',
+  calendarioDias: '#days-container',
+  /** Días seleccionables: los que superan la edad mínima quedan `inactive`. */
+  calendarioDia: '.day:not(.inactive)',
 } as const;

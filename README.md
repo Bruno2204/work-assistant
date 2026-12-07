@@ -60,7 +60,7 @@ src/
     selectores.ts          # ÚNICO archivo con selectores del DOM de Respond.io
     leerEstado.ts          # lee chat, mensajes y estado de selectores
     insertar.ts            # escribe en el editor Quill sin enviar
-    gobmx.ts               # rellena el CURP y presiona Buscar en gob.mx
+    gobmx.ts               # rellena el CURP, presiona Buscar y lee el resultado en gob.mx
   lib/
     types.ts               # tipos Plan / FaqItem / DatosCapturados
     respondio.ts           # tipos del chat y de la inserción
@@ -69,7 +69,7 @@ src/
     patrones.ts            # regex compartidas de CURP/correo/DN
     curp.ts                # búsqueda y enmascarado de CURP con separadores
     detecciones.ts         # detectores por reglas (SPEC §7)
-    gobmx.ts               # resultado de la consulta de CURP
+    gobmx.ts               # datos y resultado de la consulta de CURP
     chat.ts                # ChatState y ClientProfile
     maquinaEstados.ts      # pasos, transiciones, sugerencias y tipificación (SPEC §5)
     perfiles.ts            # IndexedDB: fichas, notas, resumen, retención, export/import
@@ -125,9 +125,10 @@ src/
 - Detectores por reglas (sin IA, con tests): CURP, **nombre del titular**, correo, CP, DN, NIP y código SMS con vigencia.
 - El **bloque de CURP** que se pega (`CURP: … / Nombre(s): … / Primer apellido: …`) se parsea y genera el nombre completo (ej. `NANCY PAOLA ARROYO GUERRERO`) para el cierre.
 - Los **comentarios** de Respond.io se leen con `[data-pw="comment-bubble"]`, se convierten sus `<br>` a saltos de línea y se procesan con los mismos detectores. Queda un respaldo por contenido (bloques de CURP y plantillas con etiquetas en mayúsculas). Se muestran como detecciones y no se envían al modelo.
-- Las detecciones aparecen como tarjetas con **Copiar**, **Confirmar** y, para CURP, **Consultar CURP**; para CP, **Confirmar CP** y **Consultar CP**. El NIP se guarda en la ficha (los códigos SMS no) y ninguno se envía al modelo.
+- Las detecciones aparecen como tarjetas con **Copiar**, **Confirmar** y, para CURP, **Consultar CURP**; para CP, **Confirmar CP** y **Consultar CP**. La CURP suelta **no se confirma a mano**: hay que consultarla en gob.mx. El NIP se guarda en la ficha (los códigos SMS no) y ninguno se envía al modelo.
+- Tras consultar la CURP, el panel carga solos el nombre del titular, la nacionalidad y la fecha de nacimiento, y muestra un botón **Copiar datos del CURP** con el mismo formato de gob.mx (sin el documento probatorio).
 - Un CP se toma si el mensaje es solo 5 dígitos; un DN si el mensaje es solo el número (la detección por paso del flujo se activa en M5).
-- **Consultar CURP** abre o reutiliza `https://www.gob.mx/curp/`, rellena el campo y presiona "Buscar" (configurable en Ajustes). Si aparece un captcha, se detiene y avisa: nunca se intenta resolver.
+- **Consultar CURP** abre o reutiliza `https://www.gob.mx/curp/`, rellena el campo, presiona "Buscar" (configurable en Ajustes) y lee la tabla "Datos del solicitante". Si hay un resultado anterior, la pestaña se recarga para consultar desde cero. Si aparece un captcha, se detiene y avisa: nunca se intenta resolver.
 - **Consultar CP** abre o reutiliza la tienda Movistar, escribe el CP **simulando teclado** (la página bloquea pegar y Delete) y presiona Buscar. Devuelve el texto del listado de CACs; falta parsearlo estructurado.
 - Los datos confirmados se guardan en la ficha del cliente (IndexedDB).
 - Si gob.mx o la tienda cambian y no se encuentra el campo o el botón, el panel muestra el aviso de descubrimiento.

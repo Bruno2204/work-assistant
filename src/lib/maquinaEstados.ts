@@ -1,6 +1,7 @@
 import type { ChatState, Modalidad, Producto, Rama } from './chat';
 import { esProductoPrepago, pasoPorId } from './flujo';
 import type { Tipificacion } from './tipificaciones';
+import type { DatosCapturados } from './types';
 
 /** Máquina de estados del flujo único de venta (docs/flujo-venta.md). */
 
@@ -134,23 +135,6 @@ export const TRANSICIONES: Record<string, Transicion[]> = {
       destino: 'n_cac_no_acepta',
       modalidad: 'cac',
     },
-    {
-      id: 'pide-domicilio',
-      etiqueta: 'Pide domicilio',
-      destino: 'n_pide_domicilio',
-      modalidad: 'cac',
-    },
-  ],
-  n_pide_domicilio: [
-    { id: 'cobertura', etiqueta: 'Hay cobertura', destino: 'n_ofrece_domicilio' },
-    { id: 'sin-cobertura', etiqueta: 'Sin cobertura', destino: 'n_sin_cobertura' },
-  ],
-  n_ofrece_domicilio: [
-    {
-      id: 'acepta-domicilio',
-      etiqueta: 'Acepta entrega: facturación y cierre',
-      destino: 'c_facturacion',
-    },
   ],
   c_facturacion: [
     { id: 'cierre', etiqueta: 'Cierre enviado (Venta)', destino: 'c_registro' },
@@ -200,7 +184,6 @@ function hayDatosPersonalesCapturados(estado: ChatState): boolean {
   return Boolean(
     captured.curp ||
       captured.correo ||
-      captured.cp ||
       captured.dnContacto ||
       captured.contactoAdicional ||
       captured.nombreTitular ||
@@ -220,8 +203,8 @@ export function pasoPorDatosCapturados(estado: ChatState): string | null {
   const { captured } = estado;
 
   if (estado.producto === 'prepago_porta') {
-    // Prepago cierra en CAC: con CURP y CP ya se puede compartir el listado.
-    return captured.curp && captured.cp ? 'n_cac_entrega' : 's_datos_personales';
+    // Prepago cierra en CAC: con la CURP ya se puede buscar el listado.
+    return captured.curp ? 'n_cac_entrega' : 's_datos_personales';
   }
 
   if (captured.curp) {
@@ -252,15 +235,29 @@ export function pasoDeEntrada(
   return 's_datos_personales';
 }
 
+/** Si se elige línea nueva no hay número que portar: el DN deja de aplicar. */
+function capturedPorRama(
+  captured: DatosCapturados,
+  rama: Rama | null,
+): DatosCapturados {
+  if (rama !== 'linea_nueva' || !captured.dn) return captured;
+
+  const resto = { ...captured };
+  delete resto.dn;
+  return resto;
+}
+
 export function aplicarTransicion(estado: ChatState, transicion: Transicion): ChatState {
+  const branch = transicion.rama ?? estado.branch;
+
   // Al pasar de "línea activa" a "NIP" queda constancia de que ya se validó.
-  const captured =
+  const capturedBase =
     estado.stepId === 'p_linea_activa' && transicion.destino === 'p_nip'
       ? { ...estado.captured, lineaActiva: true }
       : estado.captured;
+  const captured = capturedPorRama(capturedBase, branch);
 
   // La variante de prepago acompaña a la rama; confirmar una no pisa la otra.
-  const branch = transicion.rama ?? estado.branch;
   const producto =
     transicion.producto ?? productoParaRama(estado.producto, branch);
 
@@ -319,7 +316,19 @@ export function cambiarRama(estado: ChatState, rama: Rama | null): ChatState {
     producto,
     modalidad: modalidadDePrepago(producto) ?? estado.modalidad,
     stepId,
+    captured: capturedPorRama(estado.captured, rama),
   };
+}
+
+/**
+ * Un DN a portar manda sobre la rama: si el agente ya había marcado línea nueva
+ * y después captura el número a portar, se corrige a portabilidad (y la
+ * variante de prepago, si la había). Sin DN no se toca nada.
+ */
+export function corregirRamaPorDn(estado: ChatState): ChatState {
+  if (!estado.captured.dn) return estado;
+  if (estado.branch === 'portabilidad') return estado;
+  return cambiarRama(estado, 'portabilidad');
 }
 
 /**
@@ -355,8 +364,14 @@ export function cambiarProducto(
  * rama. No toca nada si el producto no es prepago.
  */
 export function normalizarEstado(estado: ChatState): ChatState {
-  if (!estado.producto || !estado.branch) return estado;
-  return cambiarProducto(estado, estado.producto);
+  const normalizado =
+    estado.producto && estado.branch
+      ? cambiarProducto(estado, estado.producto)
+      : estado;
+
+  // Un DN capturado es una portabilidad: corrige fichas que quedaron en línea
+  // nueva con el número a portar ya capturado.
+  return corregirRamaPorDn(normalizado);
 }
 
 /** Override manual de la entrega (eSIM / SIM física). */
@@ -404,6 +419,17 @@ export function sugerirPaso(
     return pasoDeEntrada(estado.producto, estado.branch);
   }
 
+  // Equipo marcado como apto para eSIM: se salta la validación y va directo
+  // a facturación (equivale a la transición "Equipo compatible con eSIM").
+  if (estado.stepId === 's_valida_equipo' && estado.modalidad === 'esim') {
+    return 'c_facturacion';
+  }
+
+  // Equipo no compatible con eSIM: sigue la entrega en CAC.
+  if (estado.stepId === 's_valida_equipo' && estado.modalidad === 'cac') {
+    return 'n_cac_entrega';
+  }
+
   // El NIP es el último dato de la fase 1: si ya llegó, se salta a datos.
   if (opciones.hayNip && enFase1 && esPorta) {
     return 's_datos_personales';
@@ -431,7 +457,7 @@ export function sugerirPaso(
   // paso y después se comparten los CACs; en el resto sigue la validación eSIM.
   if (estado.stepId === 's_datos_personales') {
     if (estado.producto === 'prepago_porta') {
-      return estado.captured.curp && estado.captured.cp ? 'n_cac_entrega' : null;
+      return estado.captured.curp ? 'n_cac_entrega' : null;
     }
 
     if (estado.captured.curp) return 's_valida_equipo';

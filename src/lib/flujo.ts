@@ -1,4 +1,5 @@
 import { siguienteDiaEntrega } from './fechaEntrega';
+import { esExtranjero } from './nacionalidad';
 import type { DatosCapturados, Producto } from './types';
 import type { Tipificacion } from './tipificaciones';
 
@@ -161,6 +162,22 @@ Debe acudir ÚNICAMENTE el Titular de la línea con su INE o Pasaporte original 
 
 {bajaAutomatica}`;
 
+/**
+ * Variante cuando la consulta del CP devolvió un solo CAC: se confirma ese
+ * centro en vez de preguntar cuál elige.
+ */
+export const MENSAJE_CAC_CONFIRMAR_UNO = `¿Me confirma si puede recoger su SIM {cuandoEntrega} en este centro de atencion?
+
+Debe acudir ÚNICAMENTE el Titular de la línea con su INE o Pasaporte original y vigente
+
+{bajaAutomatica}`;
+
+/**
+ * Si el cliente no puede el día asignado: se ofrece un día posterior. Nunca se
+ * ofrece envío a domicilio (decisión 2026-11-28).
+ */
+export const MENSAJE_CAC_OTRO_DIA = `En ese caso, ¿qué día le acomoda para recoger su SIM? También podemos asignarle un día posterior si lo prefiere.`;
+
 export const MENSAJE_CIERRE = `Bien, haremos el cambio de compañía a nombre de {nombreTitular} con el {plan}`;
 
 export const MENSAJE_CIERRE_LINEA_NUEVA = `Bien, haremos la línea nueva (con número nuevo) a nombre de {nombreTitular} con el {plan}`;
@@ -168,6 +185,47 @@ export const MENSAJE_CIERRE_LINEA_NUEVA = `Bien, haremos la línea nueva (con n�
 export const MENSAJE_CIERRE_PREPAGO = `Bien, haremos el cambio de compañía a nombre de {nombreTitular}`;
 
 export const MENSAJE_CIERRE_PREPAGO_ESIM = `Bien, haremos la línea nueva (con número nuevo) a nombre de {nombreTitular}`;
+
+/**
+ * Registro interno de la línea. Se copia desde Facturación y cierre.
+ * A un extranjero no se le copia registro.
+ */
+export const MENSAJE_REGISTRO_ESIM = `/m mx`;
+
+export const MENSAJE_REGISTRO_CAC = `/pre y pos`;
+
+/**
+ * Gestión interna según producto y entrega. Se copia desde Facturación y
+ * cierre. En prepago no aplica.
+ */
+/**
+ * Primer mensaje de la gestión. Cuando ya se envió, la venta está cerrada y no
+ * corresponde ofrecer un follow de seguimiento.
+ */
+export const INICIO_MENSAJE_GESTION = `¡Tu gestión está en proceso!`;
+
+export const MENSAJE_GESTION_POSPAGO_CAC = `${INICIO_MENSAJE_GESTION}
+
+🔄 En el transcurso del día recibirás tu número de orden por este mismo canal.
+
+❗ El registro de línea únicamente lo debe realizar el titular de la línea.
+
+📝 Recuerda que para retirar debes llevar tu INE vigente.
+
+Ten en cuenta que tu línea tiene un cargo único por apertura de $160, que se dividirá en 4 pagos de $40 durante los primeros meses, que se verá reflejado en sus primeras 4 facturas mensuales`;
+
+/** Prepago no tiene cargo por apertura: mismo texto sin el párrafo de $160. */
+export const MENSAJE_GESTION_PREPAGO_CAC = `${INICIO_MENSAJE_GESTION}
+
+🔄 En el transcurso del día recibirás tu número de orden por este mismo canal.
+
+❗ El registro de línea únicamente lo debe realizar el titular de la línea.
+
+📝 Recuerda que para retirar debes llevar tu INE vigente.`;
+
+export const MENSAJE_GESTION_PORTA_ESIM = `/porta esim`;
+
+export const MENSAJE_GESTION_NUEVA_ESIM = `/m l`;
 
 /**
  * Mensaje de cierre que corresponde según la rama y el producto.
@@ -252,7 +310,7 @@ export const GRUPOS_FLUJO: { titulo: string; pasos: PasoFlujo[] }[] = [
         mensajesCliente: [
           {
             texto: MENSAJE_DN,
-            etiqueta: 'Copiar: pedir número',
+            etiqueta: 'Pedir número',
           },
         ],
       },
@@ -264,7 +322,7 @@ export const GRUPOS_FLUJO: { titulo: string; pasos: PasoFlujo[] }[] = [
         mensajesCliente: [
           {
             texto: MENSAJE_LINEA_ACTIVA,
-            etiqueta: 'Copiar: confirmar línea activa',
+            etiqueta: 'Confirmar línea activa',
           },
         ],
       },
@@ -277,7 +335,7 @@ export const GRUPOS_FLUJO: { titulo: string; pasos: PasoFlujo[] }[] = [
         mensajesCliente: [
           {
             texto: MENSAJE_LINEA_NO_ACTIVA,
-            etiqueta: 'Copiar: ofrecer línea nueva',
+            etiqueta: 'Ofrecer línea nueva',
           },
         ],
       },
@@ -289,7 +347,7 @@ export const GRUPOS_FLUJO: { titulo: string; pasos: PasoFlujo[] }[] = [
         mensajesCliente: [
           {
             texto: MENSAJE_NIP,
-            etiqueta: 'Copiar: pedir NIP',
+            etiqueta: 'Pedir NIP',
           },
         ],
       },
@@ -302,17 +360,17 @@ export const GRUPOS_FLUJO: { titulo: string; pasos: PasoFlujo[] }[] = [
         mensajesCliente: [
           {
             texto: MENSAJE_DATOS_PERSONALES_PREPAGO,
-            etiqueta: 'Copiar: datos + CP',
+            etiqueta: 'Datos + CP',
             cuando: 'Prepago con portabilidad',
           },
           {
             texto: MENSAJE_DATOS_PERSONALES_LINEA_NUEVA,
-            etiqueta: 'Copiar: datos (línea nueva)',
+            etiqueta: 'Datos (línea nueva)',
             cuando: 'Línea nueva (pospago o prepago eSIM)',
           },
           {
             texto: MENSAJE_DATOS_PERSONALES,
-            etiqueta: 'Copiar: datos (portabilidad)',
+            etiqueta: 'Datos (portabilidad)',
             cuando: 'Portabilidad pospago',
           },
         ],
@@ -321,21 +379,16 @@ export const GRUPOS_FLUJO: { titulo: string; pasos: PasoFlujo[] }[] = [
         id: 's_valida_equipo',
         titulo: 'eSIM: ofrecer y validar equipo',
         descripcion:
-          'Ofrecer eSIM, pedir la captura de *#06# y verificar que aparezca el código EID. El IMEI solo no confirma compatibilidad. Omitir en prepago con portabilidad.',
+          'Ofrecer eSIM, pedir la captura de *#06# y verificar que aparezca el código EID. El IMEI solo no confirma compatibilidad. Al confirmarlo como apto, sigue Facturación y cierre. Omitir en prepago con portabilidad.',
         tipificacion: 'Prospecto – Validación eSIM',
         mensajesCliente: [
           {
             texto: MENSAJE_ESIM,
-            etiqueta: 'Copiar: ofrecer eSIM',
+            etiqueta: 'Ofrecer eSIM',
           },
           {
             texto: MENSAJE_ESIM_EID,
-            etiqueta: 'Copiar: pedir EID',
-          },
-          {
-            texto: MENSAJE_ESIM_COMPATIBLE,
-            etiqueta: 'Copiar: equipo compatible',
-            cuando: 'Cuando la captura muestra el EID',
+            etiqueta: 'Pedir EID',
           },
         ],
       },
@@ -348,18 +401,28 @@ export const GRUPOS_FLUJO: { titulo: string; pasos: PasoFlujo[] }[] = [
         mensajesCliente: [
           {
             texto: MENSAJE_NO_ESIM_1,
-            etiqueta: 'Copiar: ofrecer SIM física',
+            etiqueta: 'Ofrecer SIM física',
             cuando: 'Equipo no compatible con eSIM y todavía sin CP',
           },
           {
             texto: MENSAJE_NO_ESIM_2,
-            etiqueta: 'Copiar: pedir código postal',
+            etiqueta: 'Pedir código postal',
             cuando: 'Todavía no hay CP para buscar los CACs',
           },
           {
             texto: MENSAJE_CAC_ENTREGA,
-            etiqueta: 'Copiar: CAC y fecha de entrega',
-            cuando: 'Cuando ya se compartió la lista de CACs',
+            etiqueta: 'Confirmar retiro (varios CACs)',
+            cuando: 'Cuando ya se compartió la lista con varios CACs',
+          },
+          {
+            texto: MENSAJE_CAC_CONFIRMAR_UNO,
+            etiqueta: 'Confirmar retiro (un CAC)',
+            cuando: 'Cuando el CP devolvió un solo CAC',
+          },
+          {
+            texto: MENSAJE_CAC_OTRO_DIA,
+            etiqueta: 'Ofrecer otro día',
+            cuando: 'Si el cliente no puede el día asignado',
           },
         ],
       },
@@ -372,28 +435,33 @@ export const GRUPOS_FLUJO: { titulo: string; pasos: PasoFlujo[] }[] = [
         mensajesCliente: [
           {
             texto: MENSAJE_DIRECCION_FACTURACION,
-            etiqueta: 'Copiar: datos de facturación',
+            etiqueta: 'Datos de facturación',
             cuando: 'Solo pospago',
           },
           {
             texto: MENSAJE_CIERRE,
-            etiqueta: 'Copiar mensaje de cierre',
+            etiqueta: 'Mensaje de cierre',
             cuando: 'Cierre de portabilidad pospago',
           },
           {
             texto: MENSAJE_CIERRE_LINEA_NUEVA,
-            etiqueta: 'Copiar mensaje de cierre',
+            etiqueta: 'Mensaje de cierre',
             cuando: 'Cierre de línea nueva pospago',
           },
           {
             texto: MENSAJE_CIERRE_PREPAGO,
-            etiqueta: 'Copiar mensaje de cierre',
+            etiqueta: 'Mensaje de cierre',
             cuando: 'Cierre de prepago con portabilidad',
           },
           {
             texto: MENSAJE_CIERRE_PREPAGO_ESIM,
-            etiqueta: 'Copiar mensaje de cierre',
+            etiqueta: 'Mensaje de cierre',
             cuando: 'Cierre de prepago línea nueva eSIM',
+          },
+          {
+            texto: MENSAJE_ESIM_COMPATIBLE,
+            etiqueta: 'Equipo compatible',
+            cuando: 'Cuando la captura mostró el EID (entrega eSIM)',
           },
         ],
       },
@@ -414,29 +482,8 @@ export const GRUPOS_FLUJO: { titulo: string; pasos: PasoFlujo[] }[] = [
       {
         id: 'n_cac_no_acepta',
         titulo: 'No acepta CAC',
-        descripcion: 'Si no acepta el CAC.',
+        descripcion: 'Si no acepta el CAC. Correr siempre la fecha u ofrecer un día posterior.',
         tipificacion: 'Prospecto caído equipo no apto',
-        mensajesCliente: [],
-      },
-      {
-        id: 'n_pide_domicilio',
-        titulo: 'Validar envío a domicilio',
-        descripcion: 'Si no acepta CAC o pide domicilio: validar envío a domicilio.',
-        tipificacion: null,
-        mensajesCliente: [],
-      },
-      {
-        id: 'n_ofrece_domicilio',
-        titulo: 'Ofrecer entrega a domicilio',
-        descripcion: 'Con cobertura: ofrecer entrega a domicilio.',
-        tipificacion: 'Prospecto domicilio',
-        mensajesCliente: [],
-      },
-      {
-        id: 'n_sin_cobertura',
-        titulo: 'Sin cobertura',
-        descripcion: 'Sin cobertura: indicar que no podemos continuar.',
-        tipificacion: 'Prospecto caído domicilio sin cobertura',
         mensajesCliente: [],
       },
     ],
@@ -447,6 +494,14 @@ export const PASOS: PasoFlujo[] = GRUPOS_FLUJO.flatMap((grupo) => grupo.pasos);
 
 export function pasoPorId(id: string): PasoFlujo | undefined {
   return PASOS.find((paso) => paso.id === id);
+}
+
+/** Pasos en los que se asigna el CAC y se define la fecha de retiro (FVC). */
+const PASOS_DE_CAC = new Set(['n_cac_entrega', 'n_cac_no_acepta']);
+
+/** true si el paso es de CAC: ahí aplica el formateador de "Datos CAC". */
+export function esPasoDeCac(pasoId: string): boolean {
+  return PASOS_DE_CAC.has(pasoId);
 }
 
 /** "p_confirmo_plan" → "Confirmar plan y producto (p_confirmo_plan)". */
@@ -476,14 +531,22 @@ export type EstadoMensajes = {
   branch: 'portabilidad' | 'linea_nueva' | null;
   producto: Producto | null;
   modalidad: 'esim' | 'cac' | null;
-  captured: Pick<DatosCapturados, 'cp' | 'nombreTitular' | 'planElegido'>;
+  captured: Pick<
+    DatosCapturados,
+    'nombreTitular' | 'planElegido' | 'nacionalidad'
+  >;
+  /**
+   * CACs que devolvió la consulta de CP. 1 = confirmar ese centro; cualquier
+   * otro valor (o null) = preguntar cuál elige. Por defecto, varios.
+   */
+  cantidadCacs?: number | null;
 };
 
 function mensajeDatosPersonales(estado: EstadoMensajes): MensajeCliente {
   if (estado.producto === 'prepago_porta') {
     return {
       texto: MENSAJE_DATOS_PERSONALES_PREPAGO,
-      etiqueta: 'Copiar: datos + CP',
+      etiqueta: 'Datos + CP',
     };
   }
 
@@ -493,62 +556,153 @@ function mensajeDatosPersonales(estado: EstadoMensajes): MensajeCliente {
   ) {
     return {
       texto: MENSAJE_DATOS_PERSONALES_LINEA_NUEVA,
-      etiqueta: 'Copiar: datos (línea nueva)',
+      etiqueta: 'Datos (línea nueva)',
     };
   }
 
   return {
     texto: MENSAJE_DATOS_PERSONALES,
-    etiqueta: 'Copiar: datos (portabilidad)',
+    etiqueta: 'Datos (portabilidad)',
   };
 }
 
 function mensajesCac(estado: EstadoMensajes): MensajeCliente[] {
-  // Con CP ya se puede compartir la lista y acordar el CAC.
-  if (estado.captured.cp) {
-    return [
-      {
-        texto: MENSAJE_CAC_ENTREGA,
-        etiqueta: 'Copiar: CAC y fecha de entrega',
-      },
-    ];
-  }
-
   const mensajes: MensajeCliente[] = [];
+  const cacsConsultados =
+    typeof estado.cantidadCacs === 'number' && estado.cantidadCacs > 0;
 
-  // En prepago con portabilidad la SIM física es la única entrega: no se
-  // anuncia una incompatibilidad que no existe.
-  if (estado.producto !== 'prepago_porta') {
+  // Sin búsqueda de CACs todavía: ofrecer SIM física y pedir el CP. El CP no se
+  // confirma ni se guarda; solo se usa para consultar los centros.
+  if (!cacsConsultados) {
+    // En prepago con portabilidad la SIM física es la única entrega: no se
+    // anuncia una incompatibilidad que no existe.
+    if (estado.producto !== 'prepago_porta') {
+      mensajes.push({
+        texto: MENSAJE_NO_ESIM_1,
+        etiqueta: 'Ofrecer SIM física',
+      });
+    }
+
     mensajes.push({
-      texto: MENSAJE_NO_ESIM_1,
-      etiqueta: 'Copiar: ofrecer SIM física',
+      texto: MENSAJE_NO_ESIM_2,
+      etiqueta: 'Pedir código postal',
     });
   }
 
+  // El mensaje de fecha se muestra siempre en el paso CAC: con o sin búsqueda.
+  mensajes.push(
+    estado.cantidadCacs === 1
+      ? {
+          texto: MENSAJE_CAC_CONFIRMAR_UNO,
+          etiqueta: 'Confirmar retiro (un CAC)',
+        }
+      : {
+          texto: MENSAJE_CAC_ENTREGA,
+          etiqueta: 'Confirmar retiro (varios CACs)',
+        },
+  );
+
   mensajes.push({
-    texto: MENSAJE_NO_ESIM_2,
-    etiqueta: 'Copiar: pedir código postal',
+    texto: MENSAJE_CAC_OTRO_DIA,
+    etiqueta: 'Ofrecer otro día',
   });
 
   return mensajes;
 }
 
+/** Entrega efectiva: la guardada o, si falta, la que impone el producto. */
+function modalidadEfectiva(
+  estado: EstadoMensajes,
+): 'esim' | 'cac' | null {
+  if (estado.modalidad) return estado.modalidad;
+  if (estado.producto === 'prepago_porta') return 'cac';
+  if (estado.producto === 'prepago_nueva_esim') return 'esim';
+  return null;
+}
+
+/** Registro interno de la línea; a un extranjero no se le copia. */
+function registroDeLinea(estado: EstadoMensajes): MensajeCliente | null {
+  if (esExtranjero(estado.captured.nacionalidad)) return null;
+
+  const modalidad = modalidadEfectiva(estado);
+  if (modalidad === 'esim') {
+    return { texto: MENSAJE_REGISTRO_ESIM, etiqueta: 'Registro' };
+  }
+  if (modalidad === 'cac') {
+    return { texto: MENSAJE_REGISTRO_CAC, etiqueta: 'Registro' };
+  }
+
+  return null;
+}
+
+/** Gestión interna: pospago CAC, portabilidad eSIM y línea nueva eSIM. */
+function gestionDeLinea(estado: EstadoMensajes): MensajeCliente | null {
+  const modalidad = modalidadEfectiva(estado);
+
+  if (estado.producto === 'pospago' && modalidad === 'cac') {
+    return {
+      texto: MENSAJE_GESTION_POSPAGO_CAC,
+      etiqueta: 'Gestión',
+    };
+  }
+
+  if (estado.producto === 'prepago_porta' && modalidad === 'cac') {
+    return {
+      texto: MENSAJE_GESTION_PREPAGO_CAC,
+      etiqueta: 'Gestión',
+    };
+  }
+
+  if (modalidad === 'esim' && estado.producto !== 'prepago_porta') {
+    const esLineaNueva =
+      estado.branch === 'linea_nueva' ||
+      estado.producto === 'prepago_nueva_esim';
+
+    return {
+      texto: esLineaNueva
+        ? MENSAJE_GESTION_NUEVA_ESIM
+        : MENSAJE_GESTION_PORTA_ESIM,
+      etiqueta: 'Gestión',
+    };
+  }
+
+  return null;
+}
+
 function mensajesFacturacion(estado: EstadoMensajes): MensajeCliente[] {
   const cierre: MensajeCliente = {
     texto: mensajeCierre(estado),
-    etiqueta: 'Copiar mensaje de cierre',
+    etiqueta: 'Mensaje de cierre',
   };
 
-  // En prepago no hay facturación: el paso queda solo para el cierre.
-  if (esProductoPrepago(estado.producto)) return [cierre];
+  // Orden de la tarjeta: equipo compatible, datos de facturación, cierre,
+  // registro y gestión.
+  const mensajes: MensajeCliente[] = [];
 
-  return [
-    {
+  // El mensaje de equipo compatible se manda al cerrar la venta eSIM.
+  if (modalidadEfectiva(estado) === 'esim') {
+    mensajes.push({
+      texto: MENSAJE_ESIM_COMPATIBLE,
+      etiqueta: 'Equipo compatible',
+    });
+  }
+
+  // En prepago no hay facturación: el paso queda solo para el cierre.
+  if (!esProductoPrepago(estado.producto)) {
+    mensajes.push({
       texto: MENSAJE_DIRECCION_FACTURACION,
-      etiqueta: 'Copiar: datos de facturación',
-    },
-    cierre,
-  ];
+      etiqueta: 'Datos de facturación',
+    });
+  }
+  mensajes.push(cierre);
+
+  const registro = registroDeLinea(estado);
+  if (registro) mensajes.push(registro);
+
+  const gestion = gestionDeLinea(estado);
+  if (gestion) mensajes.push(gestion);
+
+  return mensajes;
 }
 
 /**

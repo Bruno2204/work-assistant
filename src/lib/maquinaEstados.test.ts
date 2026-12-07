@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { crearEstadoChat, type ChatState } from './chat';
+import { PASOS } from './flujo';
 import {
   aplicarTransicion,
   cambiarPaso,
   cambiarProducto,
   cambiarRama,
+  corregirRamaPorDn,
   esPasoOmitido,
   normalizarEstado,
   solicitudPortabilidadPendiente,
@@ -171,6 +173,83 @@ describe('máquina de estados (flujo único)', () => {
     });
   });
 
+  it('un DN a portar corrige la rama de línea nueva a portabilidad', () => {
+    const lineaNueva = estado('s_datos_personales', {
+      branch: 'linea_nueva',
+      producto: 'pospago',
+      captured: { dn: '5512345678', planElegido: 'Plan Pro 11' },
+    });
+
+    expect(corregirRamaPorDn(lineaNueva)).toMatchObject({
+      branch: 'portabilidad',
+      producto: 'pospago',
+      stepId: 's_datos_personales',
+      captured: { dn: '5512345678' },
+    });
+
+    // Sin DN, o ya en portabilidad, no se toca nada.
+    const sinDn = estado('s_datos_personales', { branch: 'linea_nueva' });
+    expect(corregirRamaPorDn(sinDn)).toBe(sinDn);
+
+    const porta = estado('p_dn', {
+      branch: 'portabilidad',
+      captured: { dn: '5512345678' },
+    });
+    expect(corregirRamaPorDn(porta)).toBe(porta);
+  });
+
+  it('un DN a portar también cambia el prepago línea nueva a prepago porta', () => {
+    const prepagoEsim = estado('s_datos_personales', {
+      branch: 'linea_nueva',
+      producto: 'prepago_nueva_esim',
+      modalidad: 'esim',
+      captured: { dn: '5512345678' },
+    });
+
+    expect(corregirRamaPorDn(prepagoEsim)).toMatchObject({
+      branch: 'portabilidad',
+      producto: 'prepago_porta',
+      modalidad: 'cac',
+    });
+  });
+
+  it('elegir línea nueva descarta el DN a portar', () => {
+    const conDn = estado('p_dn', {
+      captured: { dn: '5512345678', correo: 'ana@correo.com' },
+    });
+
+    expect(cambiarRama(conDn, 'linea_nueva').captured).toEqual({
+      correo: 'ana@correo.com',
+    });
+
+    const transicion = transicionesDe('p_linea_no_activa').find(
+      (t) => t.id === 'acepta-linea-nueva-pospago',
+    );
+    const siguiente = aplicarTransicion(
+      estado('p_linea_no_activa', {
+        branch: 'portabilidad',
+        captured: { dn: '5512345678' },
+      }),
+      transicion!,
+    );
+
+    expect(siguiente.branch).toBe('linea_nueva');
+    expect(siguiente.captured.dn).toBeUndefined();
+  });
+
+  it('normaliza fichas viejas con DN capturado y rama de línea nueva', () => {
+    const vieja = estado('s_datos_personales', {
+      branch: 'linea_nueva',
+      producto: 'pospago',
+      captured: { dn: '5512345678' },
+    });
+
+    expect(normalizarEstado(vieja)).toMatchObject({
+      branch: 'portabilidad',
+      captured: { dn: '5512345678' },
+    });
+  });
+
   it('normaliza estados guardados con la variante de prepago cruzada', () => {
     const viejo = estado('s_datos_personales', {
       producto: 'prepago_porta',
@@ -239,7 +318,8 @@ describe('máquina de estados (flujo único)', () => {
       captured: { dn: '5614978701', curp: 'GODE561231HDFRRT09' },
     });
 
-    expect(sugerirPaso(conCurp)).toBeNull();
+    // En prepago, con CURP ya se puede buscar el CAC aunque no haya CP.
+    expect(sugerirPaso(conCurp)).toBe('n_cac_entrega');
   });
 
   it('el orden de la fase 1 es DN, línea activa y NIP', () => {
@@ -328,14 +408,14 @@ describe('máquina de estados (flujo único)', () => {
     expect(sugerirPaso(estado('p_dn'))).toBeNull();
   });
 
-  it('en el paso CAC no vuelve a sugerir el mismo paso cuando llega el CP', () => {
-    const conCp = estado('n_cac_entrega', {
+  it('en el paso CAC no vuelve a sugerir el mismo paso', () => {
+    const enCac = estado('n_cac_entrega', {
       producto: 'pospago',
       branch: 'portabilidad',
       modalidad: 'cac',
-      captured: { cp: '06700' },
+      captured: { curp: 'GODE561231HDFRRT09' },
     });
-    expect(sugerirPaso(conCp)).toBeNull();
+    expect(sugerirPaso(enCac)).toBeNull();
   });
 
   it('sugiere validar equipo cuando ya hay CURP', () => {
@@ -347,20 +427,20 @@ describe('máquina de estados (flujo único)', () => {
     expect(sugerirPaso(estado('s_datos_personales'))).toBeNull();
   });
 
-  it('en prepago portabilidad pide CAC con CURP + CP', () => {
-    const completo = estado('s_datos_personales', {
-      producto: 'prepago_porta',
-      branch: 'portabilidad',
-      captured: { curp: 'GODE561231HDFRRT09', cp: '06700' },
-    });
-    expect(sugerirPaso(completo)).toBe('n_cac_entrega');
-
-    const sinCp = estado('s_datos_personales', {
+  it('en prepago portabilidad pide CAC con la CURP, sin confirmar CP', () => {
+    const conCurp = estado('s_datos_personales', {
       producto: 'prepago_porta',
       branch: 'portabilidad',
       captured: { curp: 'GODE561231HDFRRT09' },
     });
-    expect(sugerirPaso(sinCp)).toBeNull();
+    expect(sugerirPaso(conCurp)).toBe('n_cac_entrega');
+
+    const sinCurp = estado('s_datos_personales', {
+      producto: 'prepago_porta',
+      branch: 'portabilidad',
+      captured: { dn: '5614978701', lineaActiva: true },
+    });
+    expect(sugerirPaso(sinCurp)).toBeNull();
   });
 
   it('sugiere el paso correcto al recibir un NIP', () => {
@@ -374,6 +454,28 @@ describe('máquina de estados (flujo único)', () => {
     expect(sugerirPaso(estado('p_linea_activa', { branch: 'linea_nueva' }))).toBe(
       's_datos_personales',
     );
+  });
+
+  it('con el equipo marcado como apto para eSIM pasa a facturación', () => {
+    expect(
+      sugerirPaso(
+        estado('s_valida_equipo', {
+          producto: 'pospago',
+          modalidad: 'esim',
+        }),
+      ),
+    ).toBe('c_facturacion');
+
+    expect(
+      sugerirPaso(
+        estado('s_valida_equipo', {
+          producto: 'pospago',
+          modalidad: 'cac',
+        }),
+      ),
+    ).toBe('n_cac_entrega');
+
+    expect(sugerirPaso(estado('s_valida_equipo', { producto: 'pospago' }))).toBeNull();
   });
 
   it('con datos ya confirmados no vuelve a pedir la línea activa', () => {
@@ -403,7 +505,6 @@ describe('máquina de estados (flujo único)', () => {
         dn: '5512345678',
         correo: 'david.rosas@gmail.com',
         curp: 'ROLD880101HDFRRT01',
-        cp: '01180',
       },
     });
 
@@ -472,7 +573,14 @@ describe('máquina de estados (flujo único)', () => {
   it('los pasos terminales no tienen transiciones', () => {
     expect(transicionesDe('c_registro')).toEqual([]);
     expect(transicionesDe('n_cac_no_acepta')).toEqual([]);
-    expect(transicionesDe('n_sin_cobertura')).toEqual([]);
+  });
+
+  it('ya no existe la rama de envío a domicilio', () => {
+    expect(transicionesDe('n_cac_entrega').map((t) => t.destino)).toEqual([
+      'c_facturacion',
+      'n_cac_no_acepta',
+    ]);
+    expect(PASOS.some((paso) => paso.id === 'n_ofrece_domicilio')).toBe(false);
   });
 
   it('ignora un paso inexistente en el override manual', () => {

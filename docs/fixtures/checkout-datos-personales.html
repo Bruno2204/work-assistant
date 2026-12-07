@@ -1,0 +1,248 @@
+<!doctype html>
+<!--
+  Fixture sanitizado del paso "Datos personales" del checkout de la tienda
+  Movistar (07/12/2026). Solo para referencia y tests de selectores.
+  NO incluye scripts, tracking ni datos reales.
+
+  Página real:
+  https://tienda.movistar.com.mx/flujo-ventas/plan-sin-equipo/checkout/
+
+  Ver docs/checkout-form.md.
+-->
+<html lang="es">
+  <body>
+    <div class="form-section">
+      <div class="userData step" data-step="1" id="userData">
+        <input type="hidden" id="tipo_sim" name="tipo_sim" value="SIM Fisica" />
+        <input type="hidden" id="valid-curp" />
+
+        <div class="form-floating full-width full-field-mobile">
+          <input
+            type="text"
+            id="nombre"
+            class="form-control validacionInputs"
+            placeholder="Nombre(s)"
+            required
+          />
+          <label for="nombre">Nombre(s)</label>
+          <span class="error-message full-field" id="nombreError"></span>
+        </div>
+
+        <div class="form-floating half-field-mobile">
+          <input
+            type="text"
+            id="apellido-paterno"
+            class="form-control validacionInputs"
+            placeholder="Apellido paterno"
+            required
+          />
+          <label for="apellido-paterno">Apellido paterno</label>
+          <span class="error-message half-field field-apellidoP-js" id="apellidoPError"></span>
+        </div>
+
+        <div class="form-floating half-field-mobile">
+          <input
+            type="text"
+            id="apellido-materno"
+            class="form-control validacionInputs"
+            placeholder="Apellido materno"
+            required
+          />
+          <label for="apellido-materno">Apellido materno</label>
+          <span class="error-message half-field field-apellidoM-js" id="apellidoMError"></span>
+        </div>
+
+        <div class="form-floating full-width errorSpan">
+          <input
+            type="email"
+            id="correo"
+            class="form-control"
+            placeholder="Correo electrónico"
+            pattern="[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$"
+            required
+          />
+          <label for="correo">Correo electrónico</label>
+          <span class="error-message half-field field-email-js errorspan" id="emailError"></span>
+        </div>
+
+        <div class="form-floating full-width errorSpan">
+          <input
+            type="tel"
+            id="telefono"
+            class="form-control"
+            placeholder="Teléfono de contacto"
+            required
+          />
+          <label for="telefono">Teléfono de contacto</label>
+          <span id="telefonoError" class="error-message field-phone-js half-field">
+            Para contactarte en la entrega
+          </span>
+        </div>
+
+        <div class="form-floating half-field-mobile">
+          <input
+            type="text"
+            id="fecha-nacimiento"
+            class="form-control"
+            placeholder="Nacimiento"
+            readonly
+            inputmode="none"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
+            tabindex="-1"
+          />
+          <label for="fecha-nacimiento">Nacimiento</label>
+          <span class="img_inputs img_calendarioSelected img_inputs-label-pickers">
+            <img class="img-error-pospago img_inputs-fecha-nac" />
+          </span>
+          <span class="error-message full-field mobile-error-full" id="fechaNacimientoError"></span>
+        </div>
+
+        <div class="form-floating half-field-mobile" id="form__row-gra">
+          <select
+            class="form__input select-search notSelectedGender validate_inputsf1"
+            id="select-gender"
+            name="select-gender"
+            required
+          >
+            <option value="0">Sexo</option>
+            <option value="H">Masculino</option>
+            <option value="M">Femenino</option>
+          </select>
+          <label id="select-gender-lbl" class="form__label labelActive pt_select" for="select-gender">
+            Sexo
+          </label>
+          <span class="error__select">Selecciona una opción</span>
+        </div>
+
+        <div class="form-floating full-width" id="form__row-gra">
+          <select
+            placeholder="Selecciona tu estado de nacimiento"
+            class="form__select select-search form__input notSelected validate_inputsf1"
+            id="select-state"
+            required
+          >
+            <option value="0">Selecciona tu estado de nacimiento</option>
+            <option value="AS">Aguascalientes</option>
+            <option value="BC">Baja California</option>
+            <option value="BS">Baja California Sur</option>
+            <option value="CC">Campeche</option>
+            <option value="CL">Coahuila de Zaragoza</option>
+            <option value="CM">Colima</option>
+            <option value="CS">Chiapas</option>
+            <option value="CH">Chihuahua</option>
+            <option value="DF">Ciudad de México</option>
+            <option value="DG">Durango</option>
+            <option value="GT">Guanajuato</option>
+            <option value="GR">Guerrero</option>
+            <option value="HG">Hidalgo</option>
+            <option value="JC">Jalisco</option>
+            <option value="MC">México</option>
+            <option value="MN">Michoacán de Ocampo</option>
+            <option value="MS">Morelos</option>
+            <option value="NT">Nayarit</option>
+            <option value="NL">Nuevo León</option>
+            <option value="OC">Oaxaca</option>
+            <option value="PL">Puebla</option>
+            <option value="QT">Querétaro</option>
+            <option value="QR">Quintana Roo</option>
+            <option value="SP">San Luis Potosí</option>
+            <option value="SL">Sinaloa</option>
+            <option value="SR">Sonora</option>
+            <option value="TC">Tabasco</option>
+            <option value="TS">Tamaulipas</option>
+            <option value="TL">Tlaxcala</option>
+            <option value="VZ">Veracruz de Ignacio de la Llave</option>
+            <option value="YN">Yucatán</option>
+            <option value="ZS">Zacatecas</option>
+            <option value="NE">Extranjeros</option>
+          </select>
+          <label id="select-state-lbl" class="form__label labelActive" for="select-state">
+            Selecciona tu estado de nacimiento
+          </label>
+          <span class="error__select">Selecciona un estado</span>
+        </div>
+
+        <div class="checkboxes">
+          <label class="checkbox-custom-label" id="acceptPrivacy_label">
+            <input id="acceptPrivacy" type="checkbox" class="checkbox-custom" />
+            <span class="checkbox-text">Acepto el aviso de privacidad</span>
+          </label>
+          <label class="checkbox-custom-labell" id="acceptAdsPosPago_label">
+            <input id="acceptAdsPosPago" type="checkbox" class="checkbox-custom" />
+            <span>Acepto que Movistar utilice mi información con fines de marketing</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Calendario de escritorio: lo pinta CheckoutSim.js al cargar. -->
+      <div class="calendar" id="calendar-desktop" style="display: none">
+        <div class="calendar-header">
+          <button class="nav-btn" id="prev-month">
+            <img src="left.png" alt="" />
+          </button>
+          <div class="dropdowns">
+            <div class="select-wrapper">
+              <div class="select-container">
+                <select id="month-select">
+                  <option value="0">Enero</option>
+                  <option value="1">Febrero</option>
+                  <option value="2">Marzo</option>
+                  <option value="3">Abril</option>
+                  <option value="4">Mayo</option>
+                  <option value="5">Junio</option>
+                  <option value="6">Julio</option>
+                  <option value="7">Agosto</option>
+                  <option value="8">Septiembre</option>
+                  <option value="9">Octubre</option>
+                  <option value="10">Noviembre</option>
+                  <option value="11">Diciembre</option>
+                </select>
+              </div>
+              <div class="select-container">
+                <select id="year-select">
+                  <option value="1908">1908</option>
+                  <option value="1909">1909</option>
+                  <option value="1910">1910</option>
+                  <option value="1950">1950</option>
+                  <option value="1985">1985</option>
+                  <option value="1999">1999</option>
+                  <option value="2005">2005</option>
+                  <option value="2008">2008</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <button class="nav-btn" id="next-month">
+            <img src="right.png" alt="" />
+          </button>
+        </div>
+        <div class="weekdays">
+          <div>Lun</div>
+          <div>Mar</div>
+          <div>Mié</div>
+          <div>Jue</div>
+          <div>Vie</div>
+          <div>Sáb</div>
+          <div>Dom</div>
+        </div>
+        <div class="days" id="days-container"></div>
+      </div>
+
+      <!-- Modal de fecha (mobile). -->
+      <div class="modal-date-picker" id="modalDatePicker" style="display: none">
+        <div class="modal-content">
+          <h3>Fecha de nacimiento</h3>
+          <div class="picker-container">
+            <div class="picker day-picker" id="dayPicker"></div>
+            <div class="picker month-picker" id="monthPicker"></div>
+            <div class="picker year-picker" id="yearPicker"></div>
+          </div>
+          <button class="confirm-button" id="confirmBtn">Confirmar</button>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

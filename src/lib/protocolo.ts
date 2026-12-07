@@ -1,5 +1,5 @@
 import type { Producto } from './chat';
-import type { ResultadoCurp, ResultadoRecarga } from './gobmx';
+import { esDatosCurpPagina, type ResultadoCurp, type ResultadoRecarga } from './gobmx';
 import type {
   EstadoRespondio,
   MensajeChat,
@@ -35,6 +35,7 @@ export type MensajePanelABackground =
       instruccion?: string;
     }
   | { tipo: 'panel:consultarCurp'; curp: string }
+  | { tipo: 'panel:limpiarCurp' }
   | { tipo: 'panel:consultarCp'; cp: string }
   | { tipo: 'panel:recargarCurp' }
   | {
@@ -102,6 +103,7 @@ export function esMensajePanel(valor: unknown): valor is MensajePanelABackground
     (valor.tipo === 'panel:escribirProducto' && typeof valor.texto === 'string') ||
     (valor.tipo === 'panel:sugerir' && Array.isArray(valor.mensajes)) ||
     (valor.tipo === 'panel:consultarCurp' && typeof valor.curp === 'string') ||
+    valor.tipo === 'panel:limpiarCurp' ||
     (valor.tipo === 'panel:consultarCp' && typeof valor.cp === 'string') ||
     valor.tipo === 'panel:recargarCurp' ||
     (valor.tipo === 'panel:resumirPerfil' &&
@@ -194,7 +196,13 @@ export function esSugerenciaParcial(valor: unknown): valor is EstadoSugerenciaPa
 export function esResultadoCurp(valor: unknown): valor is ResultadoCurp {
   if (!esObjeto(valor)) return false;
   if (valor.ok === true) {
-    return typeof valor.captcha === 'boolean' && typeof valor.buscarPresionado === 'boolean';
+    return (
+      typeof valor.captcha === 'boolean' &&
+      typeof valor.buscarPresionado === 'boolean' &&
+      (valor.datos === undefined || esDatosCurpPagina(valor.datos)) &&
+      (valor.motivoSinDatos === undefined ||
+        typeof valor.motivoSinDatos === 'string')
+    );
   }
   return valor.ok === false && typeof valor.motivo === 'string';
 }

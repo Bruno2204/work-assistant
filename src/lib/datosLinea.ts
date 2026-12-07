@@ -1,3 +1,4 @@
+import type { ChatState } from './chat';
 import { soloDigitos } from './normalizar';
 import type { DatosCapturados } from './types';
 
@@ -26,4 +27,20 @@ export function formatearDatosLinea(
   if (datos.correo) lineas.push(datos.correo);
 
   return lineas.join('\n');
+}
+
+/**
+ * Datos de línea que se copian según la rama: en línea nueva no hay DN a portar
+ * ni NIP, así que solo se copian el DN de contacto y el correo si existen.
+ */
+export function datosLineaParaCopiar(estado: ChatState): string {
+  const lineaNueva =
+    estado.branch === 'linea_nueva' || estado.producto === 'prepago_nueva_esim';
+
+  return formatearDatosLinea({
+    dn: lineaNueva ? undefined : estado.captured.dn,
+    nip: lineaNueva ? undefined : estado.captured.nip,
+    dnContacto: estado.captured.dnContacto,
+    correo: estado.captured.correo,
+  });
 }

@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import type { ClientProfile, NotaCliente } from '@/lib/chat';
+import { datosLineaParaCopiar } from '@/lib/datosLinea';
 import { tituloPaso } from '@/lib/flujo';
+import type { FollowPendiente } from '@/lib/follows';
 import { nombreVisiblePlan } from '@/lib/planes';
 import { buscarPlan, etiquetaProducto } from '@/lib/producto';
 import type { DatosCapturados, Plan } from '@/lib/types';
@@ -24,6 +26,8 @@ type Props = {
   nombreChat: string;
   cantidadMensajes: number;
   planes: Plan[];
+  /** Follow para copiar cuando pasaron 5 minutos sin respuesta. */
+  follow: FollowPendiente | null;
   onActualizar: () => void;
   onAgregarNota: (texto: string) => void;
   onEditarNota: (id: string, texto: string) => void;
@@ -38,6 +42,7 @@ export function FichaCliente({
   nombreChat,
   cantidadMensajes,
   planes,
+  follow,
   onActualizar,
   onAgregarNota,
   onEditarNota,
@@ -58,6 +63,9 @@ export function FichaCliente({
   const [editando, setEditando] = useState<string | null>(null);
   const [textoEdicion, setTextoEdicion] = useState('');
   const [copiadoProducto, setCopiadoProducto] = useState(false);
+  const [copiadoLinea, setCopiadoLinea] = useState(false);
+  const [copiadoFollow, setCopiadoFollow] = useState(false);
+  const textoDatosLinea = datosLineaParaCopiar(perfil.state);
 
   async function copiarProducto() {
     const texto = perfil.state.captured.productoTexto;
@@ -68,6 +76,28 @@ export function FichaCliente({
       window.setTimeout(() => setCopiadoProducto(false), 1500);
     } catch {
       // Se puede copiar a mano desde el input.
+    }
+  }
+
+  async function copiarDatosLinea() {
+    if (!textoDatosLinea) return;
+    try {
+      await navigator.clipboard.writeText(textoDatosLinea);
+      setCopiadoLinea(true);
+      window.setTimeout(() => setCopiadoLinea(false), 1500);
+    } catch {
+      // Sin permiso de portapapeles: el agente puede copiar a mano.
+    }
+  }
+
+  async function copiarFollow() {
+    if (!follow) return;
+    try {
+      await navigator.clipboard.writeText(follow.texto);
+      setCopiadoFollow(true);
+      window.setTimeout(() => setCopiadoFollow(false), 1500);
+    } catch {
+      // Sin permiso de portapapeles: el agente puede copiar a mano.
     }
   }
 
@@ -136,6 +166,29 @@ export function FichaCliente({
           </p>
         );
       })()}
+
+      <div className="acciones-formulario">
+        <button
+          type="button"
+          className="boton boton--chico"
+          onClick={() => void copiarDatosLinea()}
+          disabled={!textoDatosLinea}
+          title="Copia los datos de línea confirmados, uno por línea"
+        >
+          {copiadoLinea ? 'Copiado' : 'Copiar datos de línea'}
+        </button>
+
+        {follow && (
+          <button
+            type="button"
+            className="boton boton--chico boton--follow"
+            onClick={() => void copiarFollow()}
+            title={`Follow ${follow.numero} de ${follow.maximo}. Se copia al portapapeles: pegalo en Respond.io y envialo.`}
+          >
+            {copiadoFollow ? 'Follow copiado' : 'Enviar Follow'}
+          </button>
+        )}
+      </div>
 
       <div className="campo">
         <label htmlFor="plan-ficha">Plan de interés</label>

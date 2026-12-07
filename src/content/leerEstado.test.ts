@@ -271,4 +271,140 @@ describe('leerMensajes', () => {
   it('devuelve vacío si no hay hilo', () => {
     expect(leerMensajes(null)).toEqual([]);
   });
+
+  const AHORA = new Date(2026, 11, 7, 12, 0, 0).getTime();
+
+  function mensajeConHora(horaHtml: string, texto = 'Hola'): Document {
+    return documento(`
+      <div class="message--item" data-id="hora-1">
+        <div is-incoming="false" message-id="hora-1" contact-id="585600441">
+          <div class="dls:whitespace-pre-wrap">${texto}</div>
+        </div>
+        ${horaHtml}
+      </div>`);
+  }
+
+  it('lee la hora y los minutos que muestra Respond.io', () => {
+    const doc = mensajeConHora('<span>10:45</span>');
+
+    expect(leerMensajes(doc.querySelector('[data-pw="messages-thread-scroll"]'), AHORA)[0])
+      .toMatchObject({
+        enviadoEn: new Date(2026, 11, 7, 10, 45).getTime(),
+      });
+  });
+
+  it('entiende la hora en formato de 12 horas', () => {
+    const doc = mensajeConHora('<span>10:45 p. m.</span>');
+    const noche = new Date(2026, 11, 7, 23, 0, 0).getTime();
+
+    expect(leerMensajes(doc.querySelector('[data-pw="messages-thread-scroll"]'), noche)[0])
+      .toMatchObject({
+        enviadoEn: new Date(2026, 11, 7, 22, 45).getTime(),
+      });
+  });
+
+  it('usa el datetime del elemento si está disponible', () => {
+    const doc = mensajeConHora(
+      '<time datetime="2026-12-07T10:45:00">10:45</time>',
+    );
+
+    expect(leerMensajes(doc.querySelector('[data-pw="messages-thread-scroll"]'), AHORA)[0])
+      .toMatchObject({
+        enviadoEn: new Date(2026, 11, 7, 10, 45).getTime(),
+      });
+  });
+
+  it('interpreta una hora posterior como de ayer', () => {
+    const doc = mensajeConHora('<span>10:45</span>');
+    const temprano = new Date(2026, 11, 7, 9, 0, 0).getTime();
+
+    expect(leerMensajes(doc.querySelector('[data-pw="messages-thread-scroll"]'), temprano)[0])
+      .toMatchObject({
+        enviadoEn: new Date(2026, 11, 6, 10, 45).getTime(),
+      });
+  });
+
+  it('no confunde una hora escrita en el mensaje con la hora de envío', () => {
+    const doc = mensajeConHora('', 'Te espero a las 10:45');
+    const mensaje = leerMensajes(
+      doc.querySelector('[data-pw="messages-thread-scroll"]'),
+      AHORA,
+    )[0]!;
+
+    expect(mensaje.enviadoEn).toBeUndefined();
+  });
+
+  it('no toma un mensaje que es solo una hora como hora de envío', () => {
+    const doc = mensajeConHora('', '10:45');
+    const mensaje = leerMensajes(
+      doc.querySelector('[data-pw="messages-thread-scroll"]'),
+      AHORA,
+    )[0]!;
+
+    expect(mensaje.enviadoEn).toBeUndefined();
+  });
+});
+
+describe('hora de la lista de conversaciones', () => {
+  const AHORA = new Date(2026, 11, 7, 12, 0, 0).getTime();
+
+  function documentoConLista(
+    seleccionadoId: string,
+    horaSeleccionada: string,
+    preview = 'Hola',
+  ): Document {
+    return new DOMParser().parseFromString(
+      `<!doctype html><html><body>
+        <div contactid="598678529">
+          <div data-pw="messages-thread-scroll">
+            <div class="message--item" data-id="m-1">
+              <div is-incoming="false" message-id="m-1" contact-id="598678529">
+                <div class="dls:whitespace-pre-wrap">Hola</div>
+              </div>
+            </div>
+          </div>
+          <div data-cw="div-message-composer"><div class="ql-editor" contenteditable="true"><p><br></p></div></div>
+          <button data-pendo="messages-message-composer-send">Enviar</button>
+        </div>
+
+        <div class="conversations-list-wrapper">
+          <a class="conversation-list--item" selected="true" aria-current="page" data-id="${seleccionadoId}">
+            <div data-pw="link-convo-item" data-id="${seleccionadoId}">
+              <h6 data-ui-component="text"><span>Zapata08sp</span></h6>
+              <span data-ui-component="text" class="dls:txt-caption dls:min-w-max">${horaSeleccionada}</span>
+              <p data-ui-component="text">${preview}</p>
+            </div>
+          </a>
+          <a class="conversation-list--item" selected="false" data-id="549595347">
+            <div data-pw="link-convo-item" data-id="549595347">
+              <span data-ui-component="text" class="dls:txt-caption dls:min-w-max">10:55 AM</span>
+            </div>
+          </a>
+        </div>
+      </body></html>`,
+      'text/html',
+    );
+  }
+
+  it('usa la hora del chat seleccionado, no la de otro chat', () => {
+    const doc = documentoConLista('598678529', '10:56 AM');
+
+    expect(leerEstado(doc, AHORA).mensajes.at(-1)?.enviadoEn).toBe(
+      new Date(2026, 11, 7, 10, 56).getTime(),
+    );
+  });
+
+  it('ignora la lista si el ítem seleccionado es de otro contacto', () => {
+    const doc = documentoConLista('549595347', '10:55 AM');
+
+    expect(leerEstado(doc, AHORA).mensajes.at(-1)?.enviadoEn).toBeUndefined();
+  });
+
+  it('toma la hora del encabezado y no una hora del preview', () => {
+    const doc = documentoConLista('598678529', '10:56 AM', '10:45');
+
+    expect(leerEstado(doc, AHORA).mensajes.at(-1)?.enviadoEn).toBe(
+      new Date(2026, 11, 7, 10, 56).getTime(),
+    );
+  });
 });

@@ -130,6 +130,19 @@ textarea {
   color: #fff;
 }
 
+/* Follow de seguimiento: azul claro para que se note sin gritar. */
+.boton--follow {
+  border-color: #8ecdf2;
+  background: #eaf7ff;
+  color: #0b6ba8;
+}
+
+.boton--follow:hover:not(:disabled) {
+  border-color: var(--azul);
+  background: #d7eefd;
+  color: var(--azul-oscuro);
+}
+
 .boton--peligro {
   border-color: #e6b6b2;
   color: var(--rojo);
@@ -451,9 +464,26 @@ textarea {
 
 .acciones-formulario {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
   padding-top: 4px;
+}
+
+/*
+ * Botones de "Mensajes del paso": pueden ser muchos. Se acomodan en varias
+ * filas y no se encogen, para que el texto no se corte ni se apile.
+ */
+.acciones-mensajes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.acciones-mensajes .boton {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 /* Avisos ----------------------------------------------------------------- */
@@ -665,6 +695,47 @@ textarea {
   margin-bottom: 8px;
 }
 
+/* Edición manual de datos del cliente ------------------------------------ */
+
+.datos-manuales summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--texto-suave);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.datos-manuales[open] summary {
+  margin-bottom: 8px;
+}
+
+.datos-manuales__contenido {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.datos-manuales__grupo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.datos-manuales__grupo .subtitulo {
+  margin: 0;
+  padding: 0;
+}
+
+.datos-manuales__grupo .interruptor {
+  font-size: 12px;
+}
+
 .detalle-selectores {
   font-size: 12px;
   color: var(--texto-suave);
@@ -706,8 +777,16 @@ textarea {
   overflow-wrap: anywhere;
 }
 
-/* Datos detectados -------------------------------------------------------- */
+/* Bloque de "Datos CAC" --------------------------------------------------- */
 
+.datos-cac__avisos {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+/* Datos detectados -------------------------------------------------------- */
 .detecciones {
   display: flex;
   flex-direction: column;
@@ -758,39 +837,6 @@ textarea {
   flex-wrap: wrap;
   gap: 2px;
   margin-left: -6px;
-}
-
-/* Listado de CACs --------------------------------------------------------- */
-
-.lista-cacs {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  max-height: 360px;
-  margin: 8px 0 0;
-  padding: 0;
-  overflow-y: auto;
-  list-style: none;
-}
-
-.cac {
-  padding: 6px 8px;
-  border: 1px solid var(--borde);
-  border-radius: 8px;
-  background: #fff;
-}
-
-.cac__nombre {
-  margin: 0;
-  font-weight: 700;
-  font-size: 13px;
-}
-
-.cac__direccion {
-  margin: 2px 0 4px;
-  font-size: 12px;
-  color: var(--texto-suave);
-  overflow-wrap: anywhere;
 }
 
 /* Ficha de cliente ------------------------------------------------------- */

@@ -174,9 +174,8 @@ Al terminar la fase 1 se pasa a `s_datos_personales`.
 | `n_ofrece_cac` | Ofrecer CAC y solicitar código postal | — |
 | `n_cac_acepta` | Si acepta: compartir CACs disponibles e indicar la FVC más próxima | Prospecto – CAC |
 | `n_cac_no_acepta` | Si no acepta | Prospecto caído equipo no apto |
-| `n_pide_domicilio` | Si no acepta CAC / pide domicilio: validar envío a domicilio | — |
-| `n_ofrece_domicilio` | Con cobertura: ofrecer entrega a domicilio | Prospecto domicilio |
-| `n_sin_cobertura` | Sin cobertura: indicar que no podemos continuar | Prospecto caído domicilio sin cobertura |
+
+> **Actualización 2026-11-28:** la rama de envío a domicilio (`n_pide_domicilio`, `n_ofrece_domicilio`, `n_sin_cobertura`) **se retiró**. El envío a domicilio no se ofrece ni se menciona: la SIM se recoge en el CAC o se activa por eSIM. Ver `docs/flujo-venta.md` §3.1 y §10 (regla 22).
 
 ### 5.3 Transiciones
 
@@ -198,10 +197,7 @@ flowchart TD
   N1 -->|Acepta| N2[Compartir CACs + FVC más próxima]
   N1 -->|No acepta| X1[Caído: equipo no apto]
   N2 -->|Acepta| C2
-  N2 -->|No acepta / pide domicilio| N3[Validar envío a domicilio]
-  N3 -->|Con cobertura| N4[Ofrecer a domicilio]
-  N4 -->|Acepta| C3
-  N3 -->|Sin cobertura| X2[Caído: sin cobertura]
+  N2 -->|No puede el día: ofrecer día posterior| N2
 ```
 
 Implementar como máquina de estados explícita (por ejemplo con XState o una tabla propia), con:

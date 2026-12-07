@@ -239,6 +239,25 @@ function faqsDeSemilla(): FaqItem[] {
   return parsearFaqs(JSON.stringify(semilla)).faqs;
 }
 
+/**
+ * FAQ retiradas del flujo: aunque sigan en una instalación previa, quedan
+ * inactivas. `ccd` y `dd9` ofrecían envío a domicilio y la regla es no
+ * mencionarlo nunca (decisión 2026-11-28).
+ */
+const FAQ_RETIRADAS = new Set(['ccd', 'dd9']);
+
+function retirarFaqs(faqs: FaqItem[]): FaqItem[] {
+  let cambiado = false;
+
+  const salida = faqs.map((faq) => {
+    if (faq.estado === 'inactivo' || !FAQ_RETIRADAS.has(faq.id)) return faq;
+    cambiado = true;
+    return { ...faq, estado: 'inactivo' as const };
+  });
+
+  return cambiado ? salida : faqs;
+}
+
 /** Suma las FAQ nuevas de la semilla sin pisar las editadas en el panel. */
 export function agregarFaqsNuevas(
   existentes: FaqItem[],
@@ -274,10 +293,16 @@ export async function cargarFaqs(): Promise<FaqItem[]> {
 
   const existentes = guardadas as FaqItem[];
 
-  // Esta versión de la semilla ya se fusionó: se respeta lo que hay en el panel.
-  if (datos[CLAVE_SEMILLA_FAQS] === huella) return existentes;
+  // Estas FAQ ya no se usan: se apagan aunque estén activas en el panel.
+  const vigentes = retirarFaqs(existentes);
 
-  const combinadas = agregarFaqsNuevas(existentes, semillaActual);
+  // Esta versión de la semilla ya se fusionó: se respeta lo que hay en el panel.
+  if (datos[CLAVE_SEMILLA_FAQS] === huella) {
+    if (vigentes !== existentes) await guardarFaqs(vigentes);
+    return vigentes;
+  }
+
+  const combinadas = agregarFaqsNuevas(vigentes, semillaActual);
   if (combinadas !== existentes) await guardarFaqs(combinadas);
   await browser.storage.local.set({ [CLAVE_SEMILLA_FAQS]: huella });
 

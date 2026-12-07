@@ -77,8 +77,34 @@ describe('construirPrompt', () => {
     expect(mensajeUsuario).toContain('FECHA DE ENTREGA DE SIM');
     expect(mensajeUsuario).toContain('mañana jueves 26/11/2026');
     expect(sistema).toContain('Usá las palabras del cliente');
+    expect(sistema).toContain('recargas');
     expect(sistema).toContain('No te disculpes');
     expect(sistema).toContain('advertencias que no pidió');
+  });
+
+  it('no dice “mañana” cuando la entrega no es al día siguiente', () => {
+    const { sistema } = construirPrompt({
+      pasoActual: 'n_cac_entrega',
+      planes: PLANES,
+      conversacion: [mensaje(1, '¿Me entrega el chip mañana?')],
+      enviarDatosPersonales: false,
+      cuandoEntrega: 'el día lunes 07/12/2026',
+    });
+
+    expect(sistema).toContain('NO digas "mañana"');
+    expect(sistema).toContain('si hoy es sábado, la más cercana es el lunes');
+  });
+
+  it('indica cuándo se queda sin señal con la fecha de entrega', () => {
+    const { sistema } = construirPrompt({
+      pasoActual: 'n_cac_entrega',
+      planes: PLANES,
+      conversacion: [mensaje(1, '¿Cuándo quedaría sin señal?')],
+      enviarDatosPersonales: false,
+    });
+
+    expect(sistema).toContain('Te quedarás sin señal mañana a partir de las 00:00 hs');
+    expect(sistema).toContain('el día [fecha] a partir de las 00:00 hs');
   });
 
   it('exige el código EID y aclara que el IMEI solo no alcanza', () => {

@@ -39,17 +39,175 @@ function textoPlano(elemento: Element): string {
   return (clon.textContent ?? '').replace(/\u00a0/g, ' ').trim();
 }
 
+/** Nodo con el texto principal de la burbuja (no la cita de una respuesta). */
+function nodoTextoDeBurbuja(burbuja: Element): Element | null {
+  const hijos = Array.from(burbuja.children);
+  return (
+    hijos.find((hijo) => hijo.matches(SELECTORES.textoBurbuja)) ??
+    burbuja.querySelector(SELECTORES.textoBurbuja)
+  );
+}
+
 /** Texto visible de una burbuja, sin incluir la cita si es una respuesta. */
 function textoDeBurbuja(burbuja: Element): string {
-  const hijos = Array.from(burbuja.children);
-  const directo = hijos.find((hijo) => hijo.matches(SELECTORES.textoBurbuja));
-  const nodo = directo ?? burbuja.querySelector(SELECTORES.textoBurbuja);
-
+  const nodo = nodoTextoDeBurbuja(burbuja);
   const texto = nodo ? textoPlano(nodo) : '';
   if (texto) return texto;
 
   // Mensajes sin texto (imagen, audio, video…): se marcan para no perderlos.
   return burbuja.querySelector('img, video, audio') ? '(adjunto)' : '';
+}
+
+/**
+ * Respond.io muestra la hora del mensaje con hora y minutos, sin segundos:
+ * "10:45", "10:45 p. m.", o en el `datetime`/`title` del elemento. Se usa esa
+ * hora como referencia para los 5 minutos del follow.
+ */
+const PATRON_HORA =
+  /(?:^|\D)(\d{1,2}):(\d{2})(?:\s*([ap])\.?\s*m\.?)?(?:\s*hs\.?)?(?:\D|$)/i;
+
+/** Convierte "10:45 p. m." a la hora local de hoy (o de ayer si aún no pasó). */
+function resolverHora(
+  horas: number,
+  minutos: number,
+  sufijo: string | undefined,
+  ahora: number,
+): number | undefined {
+  if (horas > 23 || minutos > 59) return undefined;
+
+  const esPm = sufijo?.toLowerCase() === 'p';
+  const esAm = sufijo?.toLowerCase() === 'a';
+  if (esPm && horas < 12) horas += 12;
+  if (esAm && horas === 12) horas = 0;
+
+  const base = new Date(ahora);
+  const fecha = new Date(
+    base.getFullYear(),
+    base.getMonth(),
+    base.getDate(),
+    horas,
+    minutos,
+    0,
+    0,
+  );
+
+  // Si la hora todavía no llegó, el mensaje es de ayer o de la madrugada.
+  if (fecha.getTime() > ahora + 60_000) fecha.setDate(fecha.getDate() - 1);
+  return fecha.getTime();
+}
+
+function horaDeTexto(
+  texto: string,
+  ahora: number,
+  maximo = 40,
+): number | undefined {
+  const limpio = texto.replace(/\u00a0/g, ' ').trim();
+  // Un mensaje puede mencionar una hora ("te espero a las 10:45"); solo se
+  // aceptan textos cortos que sean la hora del mensaje, no el cuerpo entero.
+  if (!limpio || limpio.length > maximo) return undefined;
+
+  const coincidencia = PATRON_HORA.exec(limpio);
+  if (!coincidencia) return undefined;
+
+  return resolverHora(
+    Number(coincidencia[1]),
+    Number(coincidencia[2]),
+    coincidencia[3],
+    ahora,
+  );
+}
+
+function horaDeAtributo(valor: string, ahora: number): number | undefined {
+  // Solo se acepta un datetime con hora: una fecha sola daría medianoche y
+  // haría creer que el mensaje es más viejo de lo que es.
+  if (/\d{1,2}:\d{2}/.test(valor)) {
+    const directo = Date.parse(valor);
+    if (!Number.isNaN(directo)) return directo;
+  }
+  return horaDeTexto(valor, ahora);
+}
+
+/**
+ * Hora visible o en atributos de la fila del mensaje. Se busca primero fuera
+ * de la burbuja (donde suele ir la hora) y después dentro, para no confundir
+ * una hora escrita en el texto del mensaje con la hora de envío.
+ */
+function leerHoraMensaje(
+  item: Element,
+  burbuja: Element,
+  ahora: number,
+): number | undefined {
+  const nodoTexto = nodoTextoDeBurbuja(burbuja);
+
+  for (const elemento of item.querySelectorAll('time[datetime], [datetime]')) {
+    const valor = elemento.getAttribute('datetime')?.trim();
+    if (!valor) continue;
+    const hora = horaDeAtributo(valor, ahora);
+    if (hora !== undefined) return hora;
+  }
+
+  for (const elemento of item.querySelectorAll('[title]')) {
+    // El título de un enlace dentro del mensaje no es la hora del envío.
+    if (nodoTexto && (elemento === nodoTexto || nodoTexto.contains(elemento))) {
+      continue;
+    }
+
+    const valor = elemento.getAttribute('title')?.trim();
+    if (!valor) continue;
+    // Un tooltip suele traer la fecha completa: se permite un texto más largo.
+    const hora = horaDeTexto(valor, ahora, 120);
+    if (hora !== undefined) return hora;
+  }
+
+  const candidatos = Array.from(item.querySelectorAll('span, div, p, small'));
+
+  for (const fuera of [true, false]) {
+    for (const elemento of candidatos) {
+      const dentro = burbuja.contains(elemento);
+      if (fuera ? dentro : !dentro) continue;
+
+      // El cuerpo del mensaje no cuenta como hora del envío.
+      if (
+        nodoTexto &&
+        (elemento === nodoTexto ||
+          nodoTexto.contains(elemento) ||
+          elemento.contains(nodoTexto))
+      ) {
+        continue;
+      }
+
+      const hora = horaDeTexto(elemento.textContent ?? '', ahora);
+      if (hora !== undefined) return hora;
+    }
+  }
+
+  return undefined;
+}
+
+/**
+ * Hora del último mensaje que muestra la lista de conversaciones. Solo vale
+ * para el chat seleccionado: el ítem tiene que apuntar al mismo contacto.
+ */
+function horaConversacionSeleccionada(
+  doc: Document,
+  contactId: string,
+  ahora: number,
+): number | undefined {
+  if (!contactId) return undefined;
+
+  for (const item of doc.querySelectorAll(SELECTORES.conversacionSeleccionada)) {
+    const id =
+      item.getAttribute('data-id')?.trim() ||
+      item.querySelector('[data-id]')?.getAttribute('data-id')?.trim();
+    if (id && id !== contactId) continue;
+
+    for (const texto of item.querySelectorAll(SELECTORES.textoItemConversacion)) {
+      const hora = horaDeTexto(texto.textContent ?? '', ahora);
+      if (hora !== undefined) return hora;
+    }
+  }
+
+  return undefined;
 }
 
 function idContacto(
@@ -90,7 +248,10 @@ function nombreContacto(doc: Document, hilo: Element | null): string {
  * Lee los mensajes reales del hilo, en orden cronológico.
  * Descarta los eventos de workflow y los duplicados.
  */
-export function leerMensajes(hilo: Element | null): MensajeChat[] {
+export function leerMensajes(
+  hilo: Element | null,
+  ahora: number = Date.now(),
+): MensajeChat[] {
   if (!hilo) return [];
 
   const mensajes: MensajeChat[] = [];
@@ -111,11 +272,14 @@ export function leerMensajes(hilo: Element | null): MensajeChat[] {
     if (!texto) return;
 
     const entrante = burbuja.getAttribute('is-incoming') === 'true';
+    const enviadoEn = leerHoraMensaje(item, burbuja, ahora);
+
     mensajes.push({
       id,
       direccion: entrante ? 'entrante' : 'saliente',
       autor: entrante ? 'cliente' : 'agente',
       texto,
+      ...(enviadoEn !== undefined ? { enviadoEn } : {}),
     });
     vistos.add(id);
   });
@@ -190,14 +354,23 @@ function leerComentariosPorContenido(doc: Document): string[] {
 }
 
 /** Estado completo de la pestaña de Respond.io, para el panel. */
-export function leerEstado(doc: Document): EstadoRespondio {
+export function leerEstado(doc: Document, ahora: number = Date.now()): EstadoRespondio {
   const hilo = doc.querySelector(SELECTORES.hilo);
   const contenedorChat = doc.querySelector(SELECTORES.contenedorChat);
   const cuadro = doc.querySelector(SELECTORES.cuadroRedaccion);
   const boton = doc.querySelector(SELECTORES.botonEnviar);
 
   const contactId = idContacto(doc, hilo, contenedorChat);
-  const mensajes = leerMensajes(hilo);
+  const mensajes = leerMensajes(hilo, ahora);
+
+  // La lista de conversaciones muestra la hora del último mensaje del chat
+  // seleccionado. Es la referencia más confiable para los 5 minutos del follow.
+  const ultimo = mensajes[mensajes.length - 1];
+  const horaLista = horaConversacionSeleccionada(doc, contactId, ahora);
+  if (ultimo && horaLista !== undefined) {
+    mensajes[mensajes.length - 1] = { ...ultimo, enviadoEn: horaLista };
+  }
+
   const comentariosDelHilo = leerComentarios(hilo);
   const comentarios =
     comentariosDelHilo.length > 0
