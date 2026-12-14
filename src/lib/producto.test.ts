@@ -168,6 +168,7 @@ describe('planCorto', () => {
   it('quita Plan/Pro y el ILIMITADO de los planes numéricos', () => {
     expect(planCorto('PLAN PRO 30')).toBe('30');
     expect(planCorto('PLAN PRO 13 ILIMITADO')).toBe('13');
+    expect(planCorto('PLAN PRO 10 ANUAL')).toBe('10');
     expect(planCorto('PLAN PRO ILIMITADO')).toBe('Ilimitado');
   });
 });

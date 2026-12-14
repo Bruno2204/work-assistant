@@ -17,6 +17,8 @@ export type Plan = {
   /** Texto tal cual, ej. "$209/mes". */
   precioDespues: string;
   activo: boolean;
+  /** El plan solo se ofrece a líneas nuevas (no aplica en portabilidad). */
+  soloLineaNueva?: boolean;
   /** Mensaje listo para enviar, TAL CUAL (con emojis). */
   textoCliente: string;
   notasInternas?: string;

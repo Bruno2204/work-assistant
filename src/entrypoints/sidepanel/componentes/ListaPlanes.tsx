@@ -91,6 +91,9 @@ export function ListaPlanes({
                 <span className="insignia">
                   {ETIQUETAS_TIPO[plan.tipo ?? 'pospago']}
                 </span>
+                {plan.soloLineaNueva && (
+                  <span className="insignia">Solo línea nueva</span>
+                )}
                 <span
                   className={`insignia${plan.activo ? ' insignia--activo' : ' insignia--inactivo'}`}
                 >

@@ -1916,6 +1916,16 @@
       "estado": "activo"
     },
     {
+      "id": "puj1",
+      "trigger": "puj1",
+      "categoria": "oferta",
+      "paso_flujo": "p_confirmo_plan",
+      "cuando_usar": "Cliente pregunta qué significa PUJ o cómo funciona la Política de Uso Justo del Plan PRO 13",
+      "tipo": "mensaje",
+      "texto": "PUJ significa Política de Uso Justo. El Plan PRO 13 ILIMITADO incluye 60 GB al mes para todas las apps, con velocidad de bajada de hasta 12 Mbps y de subida de hasta 50 Mbps. Al superar los 60 GB puedes seguir navegando, solo se reduce la velocidad a 1 Mbps, sin cargos extras hasta que se renueven tus datos mensuales.",
+      "estado": "activo"
+    },
+    {
       "id": "anual1",
       "trigger": "anual1",
       "categoria": "facturacion_costos",

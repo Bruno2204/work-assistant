@@ -137,6 +137,15 @@ export function EditorPlan({ plan, esNuevo, onGuardar, onCancelar }: Props) {
         <span>Plan activo (disponible para las respuestas sugeridas)</span>
       </label>
 
+      <label className="interruptor">
+        <input
+          type="checkbox"
+          checked={borrador.soloLineaNueva === true}
+          onChange={(evento) => cambiar('soloLineaNueva', evento.target.checked)}
+        />
+        <span>Solo para línea nueva (no ofrecer en portabilidad)</span>
+      </label>
+
       <div className="acciones-formulario">
         <button type="button" className="boton" onClick={onCancelar} disabled={guardando}>
           Cancelar

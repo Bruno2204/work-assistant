@@ -202,6 +202,7 @@ export function FichaCliente({
           {planesPospago.map((plan) => (
             <option key={plan.id} value={plan.nombre}>
               {nombreVisiblePlan(plan.nombre)}
+              {plan.soloLineaNueva ? ' · solo línea nueva' : ''}
             </option>
           ))}
         </select>

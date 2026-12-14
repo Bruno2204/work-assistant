@@ -89,7 +89,7 @@ src/
 
 ## Planes (M1)
 
-- Al abrir el panel por primera vez se cargan los **seis planes pospago** del SPEC §8.3 y las **tres recargas confirmadas** (dos de portabilidad y una de línea nueva eSIM), con el `textoCliente` **literal**.
+- Al abrir el panel por primera vez se cargan los **ocho planes pospago** (incluye el **PRO 10 ANUAL**, exclusivo de línea nueva) y las **tres recargas confirmadas** (dos de portabilidad y una de línea nueva eSIM), con el `textoCliente` **literal**.
 - Cada oferta tiene un **tipo** (`pospago`, `prepago_porta`, `prepago_nueva_esim`) que se elige en el editor. La IA solo recibe las ofertas del producto del chat.
 - Crear, editar, duplicar, activar/desactivar y borrar ofertas desde el panel. Los duplicados quedan inactivos.
 - Exportar descarga `planes-movistar-AAAA-MM-DD.json`; importar acepta ese archivo o un arreglo de planes, permite **combinar** (sobrescribe por id) o **reemplazar todo**, y avisa qué no pudo mapear.

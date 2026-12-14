@@ -37,6 +37,19 @@ describe('construirPrompt', () => {
     expect(mensajeUsuario).toContain('Cliente: ¿Cuánto cuesta el PRO 20?');
   });
 
+  it('incluye la restricción de los planes exclusivos de línea nueva', () => {
+    const { sistema } = construirPrompt({
+      pasoActual: 'p_confirmo_plan',
+      planes: PLANES,
+      conversacion: [mensaje(1, '¿Tienen plan anual?')],
+      enviarDatosPersonales: false,
+    });
+
+    expect(sistema).toContain('PLAN PRO 10 ANUAL (id: pro-10-anual)');
+    expect(sistema).toContain('Restricción: exclusivo para línea nueva');
+    expect(sistema).toContain('no lo ofrezcas en portabilidad');
+  });
+
   it('prohíbe agregar el pedido del paso cuando el cliente solo consulta', () => {
     const { sistema } = construirPrompt({
       pasoActual: 'p_dn',

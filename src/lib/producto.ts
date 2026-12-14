@@ -3,11 +3,12 @@ import { nombrePlanParaCierre } from './flujo';
 import { obligaCac } from './identificacion';
 import type { Plan } from './types';
 
-/** "PLAN PRO 30" → "30"; "PLAN PRO 13 ILIMITADO" → "13". */
+/** "PLAN PRO 30" → "30"; "PLAN PRO 13 ILIMITADO" → "13"; "PLAN PRO 10 ANUAL" → "10". */
 export function planCorto(nombre: string): string {
   return nombrePlanParaCierre(nombre)
     .replace(/^Plan\s+/i, '')
     .replace(/^Pro\s+/i, '')
+    .replace(/\s+ANUAL$/i, '')
     .trim();
 }
 

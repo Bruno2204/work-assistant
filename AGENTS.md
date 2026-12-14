@@ -72,7 +72,7 @@ src/
     enmascarar.ts            # quita NIP/códigos y enmascara datos personales
     detecciones.ts           # CURP, correo, CP, DN, NIP, código SMS
     perfiles.ts              # IndexedDB: fichas de cliente
-    planesSeed.ts            # 6 planes pospago + 3 recargas (campo tipo)
+    planesSeed.ts            # 8 planes pospago + 3 recargas (campo tipo)
     llm/                     # LLMProvider, OpenCode Go, Anthropic, zod
 json/
   respuestas_guardadas.json  # FAQ estructurada (categoría, paso, cuándo usar)
@@ -129,7 +129,7 @@ json/
 
 - Hitos M0–M6 completos según el README.
 - Flujo implementado: `producto` en el estado, un solo flujo con mensajes dinámicos (`mensajesParaEstado`) y pasos omitidos por producto/rama, regla de fecha y botones de copiar mensaje en la tarjeta del paso (copian al portapapeles, no insertan).
-- Ofertas: 6 planes pospago + 3 recargas confirmadas, con `tipo` y editor en Planes. La IA recibe solo las del producto. **PRO 13 ILIMITADO:** datos ilimitados por 12 meses para todas las apps (incluye TikTok y Maps); después, 13 GB + WhatsApp, Instagram y Facebook ilimitados permanentemente.
+- Ofertas: 8 planes pospago (incluye el **PRO 10 ANUAL**, solo para línea nueva, con `soloLineaNueva`) + 3 recargas confirmadas, con `tipo` y editor en Planes. La IA recibe solo las del producto. **PRO 9:** $179 al mes con 9 GB + WhatsApp, Instagram y Facebook ilimitados. **PRO 13 ILIMITADO:** datos ilimitados por 12 meses para todas las apps (incluye TikTok y Maps); después, 13 GB + WhatsApp, Instagram y Facebook ilimitados permanentemente. **PUJ** = Política de Uso Justo: 60 GB/mes, 12 Mbps de bajada / 50 Mbps de subida; al superar, 1 Mbps sin cargos extra.
 - **Planes anuales:** solo el **PRO 10**, exclusivo para línea nueva. Los planes mensuales se pagan solo mensualmente, con cargo recurrente.
 - **Hotspot:** todos los planes pospago y todas las promociones de recargas lo incluyen sin costo adicional.
 - Nombre del titular: se extrae del bloque de CURP pegado (`curpBloque.ts`). Los comentarios se leen con `[data-pw="comment-bubble"]` y sus `<br>` se convierten a saltos de línea; queda un respaldo por contenido.

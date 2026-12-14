@@ -206,6 +206,8 @@ export function esPlan(valor: unknown): valor is Plan {
     typeof valor.precioDespues === 'string' &&
     typeof valor.activo === 'boolean' &&
     typeof valor.textoCliente === 'string' &&
+    (valor.soloLineaNueva === undefined ||
+      typeof valor.soloLineaNueva === 'boolean') &&
     typeof valor.actualizadoEn === 'string' &&
     (valor.notasInternas === undefined || typeof valor.notasInternas === 'string')
   );
@@ -263,6 +265,7 @@ function normalizarPlanImportado(
   }
 
   const notas = texto(valor.notasInternas);
+  const soloLineaNueva = valor.soloLineaNueva === true;
 
   let tipo: Producto = 'pospago';
   if (valor.tipo !== undefined) {
@@ -284,6 +287,7 @@ function normalizarPlanImportado(
       precioDespues: texto(valor.precioDespues) ?? '',
       activo,
       textoCliente,
+      ...(soloLineaNueva ? { soloLineaNueva } : {}),
       ...(notas ? { notasInternas: notas } : {}),
       actualizadoEn,
     },

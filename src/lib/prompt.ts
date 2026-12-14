@@ -85,6 +85,9 @@ function formatearPlanes(planes: Plan[]): string {
         .map((plan) =>
           [
             `### ${plan.nombre} (id: ${plan.id})`,
+            ...(plan.soloLineaNueva
+              ? ['Restricción: exclusivo para línea nueva; no lo ofrezcas en portabilidad.']
+              : []),
             `Precio: ${plan.precioPrimerMes || '—'} | Siguiente: ${plan.precioDespues || '—'}`,
             'Texto para el cliente (literal):',
             plan.textoCliente,

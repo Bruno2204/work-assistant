@@ -66,29 +66,33 @@ De esto dependen los **mensajes** y los **pasos que se omiten**, no la estructur
 
 | Producto | Modalidad | Rama |
 |---|---|---|
-| Pospago (PRO 11 / 13 / 16 / 20 / 30 / ILIMITADO) | Portabilidad | `A` |
-| Pospago | Línea nueva | `B` |
+| Pospago (PRO 9 / 11 / 13 / 16 / 20 / 30 / ILIMITADO) | Portabilidad | `A` |
+| Pospago (incluye PRO 10 ANUAL) | Línea nueva | `B` |
 | Prepago (recargas) | Portabilidad | `D` |
 | Prepago línea nueva eSIM | Línea nueva | `E` |
 
-### Planes pospago vigentes (6)
+### Planes pospago vigentes (8)
 
 Están en `src/lib/planesSeed.ts` y en `json/shortcuts.json`:
 
 En la interfaz se muestran sin "PLAN" y con "Pro" (el nombre guardado puede seguir siendo el completo):
 
+- Pro 9
 - Pro 11
 - Pro 13 ILIMITADO — **es el único Pro 13 vigente**. En la conversación se lo llama simplemente **"Plan Pro 13"**; el texto comercial dice "PRO 13 ILIMITADO".
 - Pro 16
 - Pro 20
 - Pro 30
 - Pro ILIMITADO
+- Pro 10 Anual — **solo para línea nueva**; se detecta con solo decir **"Pro 10"**. Es anual: $1,990 de pago único por 12 meses (20 GB x 12 meses + apps, llamadas y hotspot).
 
 El texto del plan se cita **literal** desde la base de planes. La IA no reescribe precios, gigas ni vigencias. El cierre usa el nombre corto ("Plan Pro 13"), no el nombre completo del seed.
 
 **PRO 13 ILIMITADO:** incluye **datos ilimitados por 12 meses para todas las apps** (incluye TikTok y Maps); después de los 12 meses, **13 GB mensuales con WhatsApp, Instagram y Facebook ilimitados permanentemente** (FAQ `pro13post`). Si preguntan por una app puntual, responder que sí porque el beneficio es para todas las apps (FAQ `pro13apps`).
 
-**Plan anual:** solo el **PRO 10**, exclusivo para **línea nueva**. Los planes mensuales (PRO 11 a PRO ILIMITADO) solo se pagan mensualmente, con cargo recurrente. Si preguntan si un plan mensual se puede pagar anual, responder que no (FAQ `anual1`); si preguntan por planes anuales, mencionar el PRO 10 solo para línea nueva (FAQ `anual2`).
+**PUJ = Política de Uso Justo:** 60 GB al mes para todas las apps, bajada de hasta 12 Mbps y subida de hasta 50 Mbps. Al superar los 60 GB se puede seguir navegando a 1 Mbps, sin cargos extra hasta la renovación mensual (FAQ `puj1`).
+
+**Plan anual:** solo el **PRO 10**, exclusivo para **línea nueva**. Los planes mensuales (PRO 9 a PRO ILIMITADO) solo se pagan mensualmente, con cargo recurrente. Si preguntan si un plan mensual se puede pagar anual, responder que no (FAQ `anual1`); si preguntan por planes anuales, mencionar el PRO 10 solo para línea nueva (FAQ `anual2`).
 
 Si en el chat o en un comentario aparece una mención como "Pro 30", "Pro 13" o "Pro ilimitado", el panel la detecta contra la base de planes y muestra un botón **Confirmar plan**. También se puede elegir el plan a mano en la ficha.
 
@@ -791,6 +795,7 @@ Están en **[`docs/pendientes.md`](pendientes.md)**: recargas vigentes, página 
 - **2026-12-05 (fecha de entrega):** `fq3`/`d3` ya no dicen "a partir de mañana"; el prompt usa la fecha real. Si preguntan si es mañana y no corresponde, responder "el día [fecha]": sábado → lunes, domingo → martes.
 - **2026-12-05 (hotspot):** FAQ `hsp1`: todos los planes pospago y todas las promociones de recargas incluyen hotspot sin costo adicional.
 - **2026-12-05 (PRO 13 post 12 meses):** después de los 12 meses, 13 GB mensuales con WhatsApp, Instagram y Facebook ilimitados permanentemente. FAQ `pro13post` y texto del plan actualizado.
+- **2026-12-09 (PUJ):** FAQ `puj1`: PUJ = Política de Uso Justo; 60 GB/mes, 12 Mbps de bajada / 50 Mbps de subida, luego 1 Mbps sin cargos extra. Texto del plan PRO 13 actualizado.
 - **2026-11-25 (fase 1 y datos detectados):** la fase 1 manda (DN → línea activa → NIP) aunque el producto se confirme después; `Datos de línea` solo copia y ofrece el botón del siguiente dato; `Plan de interés` no lista recargas; las detecciones confirmadas se ocultan y los datos nuevos se ofrecen como reemplazo; el bloque de CURP se confirma solo y dispara los avisos de extranjero/menor.
 - **2026-11-25 (NIP):** se detecta el NIP etiquetado de 4 dígitos aunque no estemos en `p_nip`, por ejemplo **“NIP ES 9357 VIGENTE AL 30-11-26”**, y se muestra su vigencia.
 - **2026-11-25 (ficha al cambiar de chat):** los datos confirmados se mantienen en una caché en memoria mientras el panel esté abierto. En disco siguen guardándose solo si el ajuste **Guardar datos sensibles** está activo; el NIP nunca se retiene entre chats.
@@ -804,3 +809,4 @@ Están en **[`docs/pendientes.md`](pendientes.md)**: recargas vigentes, página 
 - **2026-12-05 (CP solo para buscar CACs):** el CP ya no se confirma ni se guarda en la ficha; la tarjeta solo ofrece **Consultar CP**. Al consultar los CACs, la modalidad pasa sola a **CAC** y el paso a `n_cac_entrega`. El botón de fecha se muestra siempre en ese paso (con o sin consulta); sin consulta, además, se ofrecen la SIM física y el pedido de CP. En prepago con portabilidad ya no se exige CP para avanzar: con la CURP alcanza.
 - **2026-12-07 (follows):** si pasan 5 minutos sin respuesta del cliente, la ficha muestra **Enviar Follow** al lado de **Copiar datos de línea**. Copia al portapapeles un follow que no se haya mandado antes: hasta 3 si el cliente ya brindó un dato y 1 si no brindó nada. Los sigue ofreciendo cada 5 minutos hasta el máximo. Orden: genéricos de planes; específicos para 11/16, 13 y 20/30; lista de recargas para prepago. El beneficio de la app (10 GB x 3 meses) es un solo follow compartido. Implementado en `src/lib/follows.ts` con tests.
 - **2026-12-07 (Datos CAC):** en los pasos de CAC, debajo del flujo, el panel tiene un formateador de **Datos del CAC**: se pega el CAC con su dirección y, si hace falta, la fecha; el botón copia el bloque `CAC / CP / FVC` en tres líneas. Sin fecha se usa la FVC por defecto (día siguiente; +2 si hoy es sábado o domingo) y se saltan los feriados de `DIAS_SIN_FVC`. Implementado en `src/lib/cacBloque.ts` con tests.
+- **2026-12-08 (PRO 10 ANUAL):** se agregó el plan **PRO 10 ANUAL** al seed (`pro-10-anual`): 20 GB x 12 meses, apps, llamadas y hotspot por $1,990 de pago único. Es **solo para línea nueva** (`soloLineaNueva`): el prompt avisa que no se ofrezca en portabilidad y el panel lo marca como "Solo línea nueva". Se detecta con solo decir **"Pro 10"**.

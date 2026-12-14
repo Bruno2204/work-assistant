@@ -63,6 +63,15 @@ describe('parsearImportacion', () => {
     });
   });
 
+  it('respeta "soloLineaNueva" al importar', () => {
+    const resultado = parsearImportacion(
+      JSON.stringify([minimo({ id: 'pro-10', soloLineaNueva: true })]),
+      AHORA,
+    );
+
+    expect(resultado.planes[0]!.soloLineaNueva).toBe(true);
+  });
+
   it('reporta planes sin nombre o sin texto y sigue con el resto', () => {
     const resultado = parsearImportacion(
       JSON.stringify([

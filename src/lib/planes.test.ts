@@ -18,19 +18,32 @@ const AHORA = '2026-11-23T10:00:00.000Z';
 describe('planes iniciales (SPEC §8.3)', () => {
   const planes = crearPlanesIniciales(AHORA);
 
-  it('carga los seis planes pospago y las tres recargas con ids únicos', () => {
-    expect(planes).toHaveLength(9);
+  it('carga los ocho planes pospago y las tres recargas con ids únicos', () => {
+    expect(planes).toHaveLength(11);
     expect(planes.map((plan) => plan.id)).toEqual([
+      'pro-9',
       'pro-11',
       'pro-13',
       'pro-16',
       'pro-20',
       'pro-30',
       'pro-ilimitado',
+      'pro-10-anual',
       'recarga-100-porta',
       'recarga-200-porta',
       'recarga-100-esim',
     ]);
+  });
+
+  it('marca el PRO 10 como anual y exclusivo de línea nueva', () => {
+    const pro10 = planes.find((plan) => plan.id === 'pro-10-anual')!;
+
+    expect(pro10.nombre).toBe('PLAN PRO 10 ANUAL');
+    expect(pro10.tipo).toBe('pospago');
+    expect(pro10.soloLineaNueva).toBe(true);
+    expect(pro10.precioPrimerMes).toBe('$1,990 (pago único)');
+    expect(pro10.textoCliente).toContain('✨ 20 GB x 12 meses');
+    expect(pro10.textoCliente).toContain('💰 Por $ 1,990 (pago único)');
   });
 
   it('marca cada oferta con su producto y conserva el texto de la recarga', () => {
@@ -54,17 +67,22 @@ describe('planes iniciales (SPEC §8.3)', () => {
   });
 
   it('conserva el texto del cliente sin reescribir precios ni condiciones', () => {
-    const pro11 = planes[0]!;
+    const pro9 = planes.find((plan) => plan.id === 'pro-9')!;
+    expect(pro9.textoCliente).toContain('✨ 9 GB x mes');
+    expect(pro9.textoCliente).toContain('📲 WhatsApp, Instagram, Facebook ✨ ILIMITADOS');
+    expect(pro9.textoCliente).toContain('💸 $179 al mes');
+
+    const pro11 = planes.find((plan) => plan.id === 'pro-11')!;
     expect(pro11.textoCliente).toContain('💸 $105 primer mes, luego $209/mes.');
     expect(pro11.textoCliente.startsWith('Plan PRO 11\n\n')).toBe(true);
 
-    const pro20 = planes[3]!;
+    const pro20 = planes.find((plan) => plan.id === 'pro-20')!;
     expect(pro20.textoCliente.startsWith('Plan PRO 20 y disfruta de:\n\n')).toBe(true);
     expect(pro20.textoCliente).toContain('💰 Solo $155 al mes');
     expect(pro20.textoCliente).toContain('📅 Los primeros 2 meses, luego $309/mes');
 
     // El SPEC pide no "armonizar" esta aparente inconsistencia del PRO 30.
-    const pro30 = planes[4]!;
+    const pro30 = planes.find((plan) => plan.id === 'pro-30')!;
     expect(pro30.textoCliente).toContain('YouTube Premium gratis por 2 meses');
   });
 
@@ -109,8 +127,8 @@ describe('duplicarPlan', () => {
   it('crea una copia inactiva con id y nombre nuevos', () => {
     const copia = duplicarPlan(original, existentes, '2026-11-24T09:00:00.000Z');
 
-    expect(copia.id).toBe('pro-11-copia');
-    expect(copia.nombre).toBe('Plan PRO 11 (copia)');
+    expect(copia.id).toBe('pro-9-copia');
+    expect(copia.nombre).toBe('Plan Pro 9 (copia)');
     expect(copia.activo).toBe(false);
     expect(copia.actualizadoEn).toBe('2026-11-24T09:00:00.000Z');
     expect(copia.textoCliente).toBe(original.textoCliente);
@@ -119,8 +137,8 @@ describe('duplicarPlan', () => {
   it('evita chocar con un duplicado anterior', () => {
     const previa = duplicarPlan(original, existentes, AHORA);
     const otra = duplicarPlan(original, [...existentes, previa], AHORA);
-    expect(otra.id).toBe('pro-11-copia-2');
-    expect(otra.nombre).toBe('Plan PRO 11 (copia)');
+    expect(otra.id).toBe('pro-9-copia-2');
+    expect(otra.nombre).toBe('Plan Pro 9 (copia)');
   });
 });
 
@@ -168,6 +186,28 @@ describe('detectarPlanes', () => {
     ]);
   });
 
+  it('detecta el PRO 10 anual con solo decir "Pro 10"', () => {
+    expect(detectarPlanes('Quiero el Pro 10', planes).map((p) => p.id)).toEqual([
+      'pro-10-anual',
+    ]);
+    expect(detectarPlanes('me interesa pro10', planes).map((p) => p.id)).toEqual([
+      'pro-10-anual',
+    ]);
+    expect(
+      detectarPlanes('el plan pro 10 anual', planes).map((p) => p.id),
+    ).toEqual(['pro-10-anual']);
+  });
+
+  it('detecta el Pro 9', () => {
+    expect(detectarPlanes('Quiero el Pro 9', planes).map((p) => p.id)).toEqual([
+      'pro-9',
+    ]);
+    expect(detectarPlanes('me interesa pro9', planes).map((p) => p.id)).toEqual([
+      'pro-9',
+    ]);
+    expect(detectarPlanes('pro 90', planes)).toEqual([]);
+  });
+
   it('no confunde precios ni números sueltos con un plan', () => {
     expect(detectarPlanes('pro 300', planes)).toEqual([]);
     expect(detectarPlanes('el plan de 30 días', planes)).toEqual([]);
@@ -184,7 +224,7 @@ describe('fusionarPlanes', () => {
 
     const fusionados = fusionarPlanes(existentes, [importado, nuevo]);
 
-    expect(fusionados).toHaveLength(10);
+    expect(fusionados).toHaveLength(12);
     expect(fusionados[1]!.nombre).toBe('Nombre nuevo');
     expect(fusionados.at(-1)!.id).toBe('pro-50');
   });
@@ -194,22 +234,22 @@ describe('agregarPlanesFaltantes', () => {
   const semillas = crearPlanesIniciales(AHORA);
 
   it('agrega las recargas nuevas a un storage sembrado solo con pospago', () => {
-    const soloPospago = semillas.slice(0, 6);
+    const soloPospago = semillas.slice(0, 8);
 
     const resultado = agregarPlanesFaltantes(soloPospago, semillas);
 
-    expect(resultado).toHaveLength(9);
+    expect(resultado).toHaveLength(11);
     expect(resultado.map((plan) => plan.id)).toContain('recarga-100-esim');
-    expect(resultado.slice(0, 6)).toEqual(soloPospago);
+    expect(resultado.slice(0, 8)).toEqual(soloPospago);
   });
 
   it('no pisa las ofertas que el agente ya editó', () => {
-    const editado = { ...semillas[0]!, nombre: 'Mi Pro 11', precioPrimerMes: '$99' };
+    const editado = { ...semillas[0]!, nombre: 'Mi Pro 9', precioPrimerMes: '$99' };
 
     const resultado = agregarPlanesFaltantes([editado], semillas);
 
     expect(resultado[0]).toEqual(editado);
-    expect(resultado).toHaveLength(9);
+    expect(resultado).toHaveLength(11);
   });
 
   it('devuelve el mismo arreglo si no falta nada', () => {

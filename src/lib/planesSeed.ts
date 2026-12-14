@@ -9,6 +9,21 @@ import type { Plan } from './types';
 export function crearPlanesIniciales(ahora: string = new Date().toISOString()): Plan[] {
   return [
     {
+      id: 'pro-9',
+      nombre: 'Plan Pro 9',
+      tipo: 'pospago',
+      precioPrimerMes: '$179/mes',
+      precioDespues: '$179/mes',
+      activo: true,
+      textoCliente: `Plan Pro 9:
+
+✨ 9 GB x mes
+📲 WhatsApp, Instagram, Facebook ✨ ILIMITADOS
+📞 Llamadas y SMS ilimitados
+💸 $179 al mes`,
+      actualizadoEn: ahora,
+    },
+    {
       id: 'pro-11',
       nombre: 'Plan PRO 11',
       tipo: 'pospago',
@@ -34,7 +49,7 @@ export function crearPlanesIniciales(ahora: string = new Date().toISOString()): 
       activo: true,
       textoCliente: `📦 PLAN *PRO 13 ILIMITADO*
 
-📲 Bono ilimitado por 1 año! (PUJ 60 GB) Despues de los 12 meses 13 GB.
+📲 Bono ilimitado por 1 año! (PUJ: Política de Uso Justo, 60 GB) Despues de los 12 meses 13 GB.
 📲 WhatsApp, Instagram y Facebook ilimitados permanentemente.
 📞 Llamadas y SMS ILIMITADOS
 💻 Hotspot incluido
@@ -113,6 +128,26 @@ Además incluye: WhatsApp, Instagram, Facebook, Spotify, YouTube, TikTok y llama
 💻 Hotspot incluido
 💰 Solo $300 al mes
 📅 Los primeros 2 meses, luego $599/mes`,
+      actualizadoEn: ahora,
+    },
+    {
+      id: 'pro-10-anual',
+      nombre: 'PLAN PRO 10 ANUAL',
+      tipo: 'pospago',
+      precioPrimerMes: '$1,990 (pago único)',
+      precioDespues: 'Pago único anual',
+      activo: true,
+      soloLineaNueva: true,
+      textoCliente: `Plan Pro 10 Anual:
+
+✨ 20 GB x 12 meses
+📲 WhatsApp, Facebook y Messenger (Para uso en Mx, EUA y Cánada)
+📲 TikTok, Instagram y Youtube (Para uso en Mx)
+📞 Llamadas ilimitadas (Para Mx, EUA y Cánada)
+📶 Hotspot (compartir datos)
+💰 Por $ 1,990 (pago único)`,
+      notasInternas:
+        'Exclusivo para línea nueva. Es anual: $1,990 de pago único por los 12 meses; no se ofrece en portabilidad.',
       actualizadoEn: ahora,
     },
     {
