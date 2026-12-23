@@ -54,6 +54,22 @@ describe('siguienteDiaEntrega', () => {
       'lunes 30/11/2026',
     );
   });
+
+  it('salta el 25/12 (sin FVC): del jueves 24/12 pasa al sábado 26/12 y no dice "mañana"', () => {
+    const entrega = siguienteDiaEntrega(fecha(2026, 12, 24));
+
+    expect(entrega.texto).toBe('sábado 26/12/2026');
+    expect(entrega.cuandoEntrega).toBe('el día sábado 26/12/2026');
+    expect(entrega.esManana).toBe(false);
+  });
+
+  it('el día anterior al 25/12 sigue dando mañana (jueves 24/12)', () => {
+    const entrega = siguienteDiaEntrega(fecha(2026, 12, 23));
+
+    expect(entrega.texto).toBe('jueves 24/12/2026');
+    expect(entrega.cuandoEntrega).toBe('mañana jueves 24/12/2026');
+    expect(entrega.esManana).toBe(true);
+  });
 });
 
 describe('formatearFechaEntrega', () => {

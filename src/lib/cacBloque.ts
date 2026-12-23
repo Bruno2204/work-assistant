@@ -15,21 +15,13 @@
  */
 import { siguienteDiaEntrega } from './fechaEntrega';
 
+export { DIAS_SIN_FVC, claveDia } from './fechaEntrega';
+
 /** CP al final de la línea de dirección: 4 o 5 dígitos, sin dígito antes. */
 const CP_AL_FINAL = /(?:^|\D)(\d{4,5})\s*$/;
 
 /** Línea que solo trae una fecha: dd/mm, dd/mm/aa o dd/mm/aaaa (solo "/"). */
 const LINEA_FECHA = /^\d{1,2}\/\d{1,2}(\/\d{2,4})?$/;
-
-/**
- * Días sin FVC (feriados y puentes) en YYYY-MM-DD y hora local. Es dato, no
- * lógica: para mover una fecha alcanza con editar esta lista.
- */
-export const DIAS_SIN_FVC = new Set([
-  '2026-11-16',
-  '2026-11-17',
-  '2026-11-18',
-]);
 
 export type OrigenFechaCac = 'input' | 'default';
 
@@ -56,14 +48,6 @@ export function lineasConContenido(texto: string): string[] {
     .split('\n')
     .map((linea) => linea.trim())
     .filter(Boolean);
-}
-
-/**
- * Clave YYYY-MM-DD en hora local. No usar `toISOString()`: pasa a UTC y de
- * noche corre la fecha un día.
- */
-export function claveDia(fecha: Date): string {
-  return `${fecha.getFullYear()}-${dosDigitos(fecha.getMonth() + 1)}-${dosDigitos(fecha.getDate())}`;
 }
 
 /** Fecha en dd/mm/aaaa con ceros a la izquierda. */
@@ -127,22 +111,10 @@ export function parsearFechaCac(
 /**
  * FVC cuando el agente no escribe fecha: la regla de entrega (día siguiente y
  * +2 si hoy es sábado o domingo) y, si cae en un día sin FVC, se corre al
- * siguiente día hábil.
+ * siguiente día con entrega (ver `siguienteDiaEntrega`).
  */
 export function fechaFvc(ahora: Date = new Date()): Date {
-  const fecha = new Date(siguienteDiaEntrega(ahora).fecha);
-
-  let vueltas = 0;
-  while (DIAS_SIN_FVC.has(claveDia(fecha)) && vueltas < 31) {
-    vueltas += 1;
-    fecha.setDate(fecha.getDate() + 1);
-    // Sábado → lunes, domingo → martes.
-    if (fecha.getDay() === 0 || fecha.getDay() === 6) {
-      fecha.setDate(fecha.getDate() + 2);
-    }
-  }
-
-  return fecha;
+  return new Date(siguienteDiaEntrega(ahora).fecha);
 }
 
 /**

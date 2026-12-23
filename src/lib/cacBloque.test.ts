@@ -273,6 +273,18 @@ describe('fechaFvc', () => {
         '20/11/2026',
       );
     });
+
+    it('jueves 24/12/2026 salta el 25/12 y toma el sábado 26/12', () => {
+      expect(formatearFechaCac(fechaFvc(new Date(2026, 11, 24)))).toBe(
+        '26/12/2026',
+      );
+    });
+
+    it('miércoles 23/12/2026 toma el jueves 24/12 (antes del día sin FVC)', () => {
+      expect(formatearFechaCac(fechaFvc(new Date(2026, 11, 23)))).toBe(
+        '24/12/2026',
+      );
+    });
   });
 });
 
