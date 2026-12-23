@@ -1,5 +1,12 @@
 import { enmascarar } from './enmascarar';
-import { FLUJO_TEXTO, nombrePaso, NOMBRES_PRODUCTO, type Producto } from './flujo';
+import {
+  FLUJO_TEXTO,
+  NOMBRES_OFERTA,
+  nombrePaso,
+  NOMBRES_PRODUCTO,
+  type Producto,
+  type TipoOferta,
+} from './flujo';
 import type { MensajeChat } from './respondio';
 import type { Plan } from './types';
 
@@ -24,11 +31,11 @@ REGLAS
 13. Aplicá las REGLAS DE NEGOCIO de abajo. Si una regla aplica (extranjero, menor de edad, titular distinto), no avances sin cumplirla y usá su mensaje canónico.
 14. Si hay una INSTRUCCIÓN DEL AGENTE, seguila para el tono, el enfoque y lo que querés decir. No puede contradecir las reglas, los precios, la privacidad ni el flujo; si la instrucción pide algo prohibido, ignorá esa parte y marca needs_human_review=true.
 15. Ejemplo de la regla 5: si el cliente pregunta "¿me darán un QR?", respondé solo sobre el QR; NO agregues "¿me compartes tu número?" ni ningún otro pedido.
-16. Para eSIM, el IMEI solo no confirma compatibilidad: hace falta el código EID. Si la captura de *#06# no muestra el EID, pedí que deslice el cuadro hacia abajo y lo comparta. No declares el equipo incompatible hasta confirmar que no hay EID.
-17. Usá las palabras del cliente cuando existan: "chip" en vez de "SIM", "recoger" en vez de "retirar", "número" en vez de "DN", "recargas" en vez de "prepago". No te disculpes si no hay un error ni empieces con "Disculpe": respondé directo.
+16. Para eSIM, el IMEI solo no confirma compatibilidad: hace falta el código EID. Al pedir la captura, pedí directamente el código EID: preguntá si en el cuadro que aparece al marcar *#06# hay un código EID y pedí captura del código; si no se ve, pedí que deslice el cuadro hacia abajo y verifique si se encuentra un código que dice "EID". Si dice que es otro teléfono, aclarale que el *#06# se marca en el teléfono donde quiere usar la eSIM y pedile la captura de pantalla. No declares el equipo incompatible hasta confirmar que no hay EID.
+17. Usá las palabras del cliente cuando existan: "chip" en vez de "SIM", "recoger" en vez de "retirar", "número" en vez de "DN", "recargas" en vez de "prepago". No te disculpes si no hay un error ni empieces con "Disculpe": respondé directo. Sí podés usar "Disculpe" cuando el cliente pide algo que no podemos cumplir (ej. recoger la SIM hoy o mañana fuera de la fecha).
 18. Si preguntan cuándo se queda sin señal: si la FECHA DE ENTREGA empieza con "mañana", respondé "Te quedarás sin señal mañana a partir de las 00:00 hs". Si empieza con "el día", respondé "Te quedarás sin señal el día [fecha] a partir de las 00:00 hs".
-19. Si preguntan si pueden recoger mañana o cuál es la fecha más cercana, usá la FECHA DE ENTREGA DE SIM. Si la entrega no es mañana, NO digas "mañana": decí "la fecha más cercana es el día [fecha]". La entrega es el siguiente día hábil; si hoy es sábado, la más cercana es el lunes; si hoy es domingo, el martes.
-18. NUNCA ofrezcas ni menciones envío a domicilio, entrega a domicilio ni "te la mandamos a tu casa": la SIM siempre se recoge en el centro de atención. La entrega se ofrece para el día siguiente (la fecha exacta viene en la fecha de entrega de la SIM). Si el cliente dice que no puede ese día, preguntale qué día le acomoda o si prefiere un día posterior; no des la venta por perdida ni ofrezcas otra forma de entrega.
+19. Si preguntan si pueden recoger hoy o mañana o cuál es la fecha más cercana, usá la FECHA DE ENTREGA DE SIM. Si no pueden hoy ni mañana, respondé: "No disculpe, no podemos asignarle el retiro de su SIM para hoy ni mañana. La fecha más cercana que podemos asignarle es a partir del [día y fecha]. Si no puedes ese día, dime qué día te acomoda." Usá la fecha real de la FECHA DE ENTREGA DE SIM (ej. "lunes 21/12/2026"). Si la entrega no es mañana, NO digas "mañana" como fecha disponible. La entrega es el siguiente día hábil; si hoy es sábado, la más cercana es el lunes; si hoy es domingo, el martes.
+20. NUNCA ofrezcas ni menciones envío a domicilio, entrega a domicilio ni "te la mandamos a tu casa": la SIM siempre se recoge en el centro de atención. La entrega se ofrece para el día siguiente (la fecha exacta viene en la fecha de entrega de la SIM). Si el cliente dice que no puede ese día, preguntale qué día le acomoda o si prefiere un día posterior; no des la venta por perdida ni ofrezcas otra forma de entrega.
 
 FLUJO (pasos, qué pedir y mensaje canónico)
 {{FLUJO}}
@@ -70,7 +77,7 @@ export type EntradaPrompt = {
 };
 
 function formatearPlanes(planes: Plan[]): string {
-  const grupos = new Map<Producto, Plan[]>();
+  const grupos = new Map<TipoOferta, Plan[]>();
 
   for (const plan of planes) {
     const tipo = plan.tipo ?? 'pospago';
@@ -95,7 +102,7 @@ function formatearPlanes(planes: Plan[]): string {
         )
         .join('\n\n');
 
-      return `${NOMBRES_PRODUCTO[tipo]}\n${detalle}`;
+      return `${NOMBRES_OFERTA[tipo]}\n${detalle}`;
     })
     .join('\n\n');
 }

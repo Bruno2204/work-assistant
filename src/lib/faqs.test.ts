@@ -124,12 +124,12 @@ describe('parsearFaqs', () => {
     expect(duplicado.advertencias.join(' ')).toContain('repetido');
   });
 
-  it('lee el archivo real del proyecto (254 respuestas)', () => {
+  it('lee el archivo real del proyecto (261 respuestas)', () => {
     const contenido = readFileSync('json/respuestas_guardadas.json', 'utf8');
     const resultado = parsearFaqs(contenido);
 
     expect(resultado.errores).toEqual([]);
-    expect(resultado.faqs).toHaveLength(254);
+    expect(resultado.faqs).toHaveLength(261);
 
     const costoSim = resultado.faqs.find((faq) => faq.id === 'p1');
     expect(costoSim?.respuesta).toContain('El retiro de la SIM es totalmente gratis');
@@ -145,6 +145,7 @@ describe('parsearFaqs', () => {
 
     const eid = resultado.faqs.find((faq) => faq.id === 'eid1');
     expect(eid?.respuesta).toContain('codigo EID');
+    expect(eid?.respuesta).toContain('deslizar el cuadro hacia abajo');
 
     const fechaChip = resultado.faqs.find((faq) => faq.id === 'fq3');
     expect(fechaChip?.respuesta).toContain('recoger tu chip');
@@ -185,12 +186,35 @@ describe('parsearFaqs', () => {
     expect(hotspot?.respuesta).toContain('Hotspot incluido sin costo');
 
     const pro13Post = resultado.faqs.find((faq) => faq.id === 'pro13post');
+    expect(pro13Post?.respuesta).toContain('datos ilimitados por 12 meses');
     expect(pro13Post?.respuesta).toContain('13 GB mensuales');
     expect(pro13Post?.respuesta).toContain('WhatsApp, Instagram y Facebook');
 
     const puj = resultado.faqs.find((faq) => faq.id === 'puj1');
     expect(puj?.respuesta).toContain('Política de Uso Justo');
     expect(puj?.respuesta).toContain('1 Mbps');
+
+    const direccionIne = resultado.faqs.find((faq) => faq.id === 'dir1');
+    expect(direccionIne?.respuesta).toContain('dirección que aparece en su INE');
+
+    const recargaGratis = resultado.faqs.find((faq) => faq.id === 'prp6');
+    expect(recargaGratis?.respuesta).toContain('la primer recarga no es gratis');
+
+    const plazo = resultado.faqs.find((faq) => faq.id === 'plazo1');
+    expect(plazo?.respuesta).toContain('no tienen plazos forzosos');
+    expect(plazo?.respuesta).toContain('al menos 3 meses');
+
+    const paraQueCurp = resultado.faqs.find((faq) => faq.id === 'curp1');
+    expect(paraQueCurp?.respuesta).toContain('validar tu identidad');
+
+    const gbAcumulables = resultado.faqs.find((faq) => faq.id === 'acum1');
+    expect(gbAcumulables?.respuesta).toBe('No, los GB no son acumulables, se reinician mes a mes');
+
+    const pro13Redes = resultado.faqs.find((faq) => faq.id === 'pro13redes');
+    expect(pro13Redes?.respuesta).toContain('WhatsApp, Instagram y Facebook');
+
+    const retiroHoyManana = resultado.faqs.find((faq) => faq.id === 'fq10');
+    expect(retiroHoyManana?.respuesta).toContain('No disculpe');
 
     const utilizables = resultado.faqs.filter((faq) => faqUtilizable(faq));
     expect(utilizables.length).toBeGreaterThan(180);
@@ -265,7 +289,7 @@ describe('semilla de FAQ', () => {
   it('siembra el JSON del repo la primera vez', async () => {
     const faqs = await cargarFaqs();
 
-    expect(faqs).toHaveLength(254);
+    expect(faqs).toHaveLength(261);
     expect(faqs.some((faq) => faq.id === 'prp1')).toBe(true);
     expect(almacen.get('faqs:v1')).toBe(faqs);
     expect(almacen.has('faqs:semilla')).toBe(true);

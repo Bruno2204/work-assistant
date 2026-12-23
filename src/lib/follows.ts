@@ -1,4 +1,4 @@
-import { INICIO_MENSAJE_GESTION } from './flujo';
+import { INICIO_MENSAJE_GESTION, esProductoPrepago } from './flujo';
 import { planCorto } from './producto';
 import type { MensajeChat } from './respondio';
 import type { DatosCapturados, Producto } from './types';
@@ -196,8 +196,7 @@ export function followsParaEstado(args: {
   const elegido = (args.planElegido ?? '').toLowerCase();
 
   if (
-    args.producto === 'prepago_porta' ||
-    args.producto === 'prepago_nueva_esim' ||
+    esProductoPrepago(args.producto) ||
     /prepago|recarga/.test(elegido)
   ) {
     return PREPAGO;

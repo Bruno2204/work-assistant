@@ -90,7 +90,7 @@ src/
 ## Planes (M1)
 
 - Al abrir el panel por primera vez se cargan los **ocho planes pospago** (incluye el **PRO 10 ANUAL**, exclusivo de línea nueva) y las **tres recargas confirmadas** (dos de portabilidad y una de línea nueva eSIM), con el `textoCliente` **literal**.
-- Cada oferta tiene un **tipo** (`pospago`, `prepago_porta`, `prepago_nueva_esim`) que se elige en el editor. La IA solo recibe las ofertas del producto del chat.
+- Cada oferta tiene un **tipo** (`pospago`, `prepago_porta`, `prepago_nueva_esim`) que se elige en el editor. La IA solo recibe las ofertas del producto del chat; `prepago_porta` cubre Porta Prepago tanto en eSIM como en SIM física (la misma oferta).
 - Crear, editar, duplicar, activar/desactivar y borrar ofertas desde el panel. Los duplicados quedan inactivos.
 - Exportar descarga `planes-movistar-AAAA-MM-DD.json`; importar acepta ese archivo o un arreglo de planes, permite **combinar** (sobrescribe por id) o **reemplazar todo**, y avisa qué no pudo mapear.
 - Todo persiste en `chrome.storage.local`.
@@ -135,14 +135,14 @@ src/
 
 ## Flujo de venta (M5)
 
-- Máquina de estados explícita con el flujo unificado de `docs/flujo-venta.md`: **pospago**, **prepago portabilidad** y **prepago línea nueva eSIM**. Los pasos son los mismos; cambian los mensajes y se omiten los que no aplican (DN/NIP en línea nueva; eSIM en prepago portabilidad).
+- **Máquina de estados** explícita con el flujo unificado de `docs/flujo-venta.md`: **pospago**, **Porta Prepago** y **Nueva Prepago eSIM**. Los pasos son los mismos; cambian los mensajes y se omiten los que no aplican (DN/NIP en línea nueva). Porta Prepago se trata como porta pospago: intenta eSIM primero y, si no acepta o el equipo no es compatible, sigue SIM física en CAC; la entrega se refleja en el campo Producto al confirmarse.
 - Por chat se guardan **paso, rama, producto y datos permitidos** en la ficha (IndexedDB).
 - El panel muestra el paso actual, la **tipificación del paso** (con botón copiar) y botones con las transiciones posibles, filtradas por producto.
-- **Override manual** con los selectores de producto, rama y paso; los pasos que no aplican se marcan como omitidos.
-- **Sugerencias automáticas**: con CURP capturada propone validar equipo (o pasar al CAC en prepago portabilidad); con CP en “equipo no compatible” propone compartir CACs; con NIP propone el paso de datos personales que corresponde al producto.
+- **Override manual** con los selectores de producto, plan y paso; los pasos que no aplican se marcan como omitidos.
+- **Sugerencias automáticas**: con CURP capturada propone validar equipo (o pasar directo al CAC si la modalidad ya está marcada como CAC); con CP en CAC propone compartir CACs; con NIP propone el paso de datos personales que corresponde al producto.
 - Caso especial: DN capturado con el paso en “Confirmar plan” → tipificación **Prospecto confirmación de plan**.
 - **Detección de plan**: si el chat o un comentario menciona "Pro 30", "Pro 13" o "Pro ilimitado", aparece una tarjeta con **Confirmar plan**.
-- **Etiqueta de producto**: se arma automáticamente (`porta 30 eSIM`, `nueva 13 CAC`, `prepago`, `prepago eSIM`) y se puede editar en la ficha.
+- **Etiqueta de producto**: se arma automáticamente (`porta 30 eSIM`, `nueva 13 CAC`, `porta prepago`, `porta prepago eSIM`, `porta prepago CAC`, `nueva prepago eSIM`) y se puede editar en la ficha.
 - **eSIM solo Gmail/iCloud**: si el correo no es de esos dominios, aparece una alerta con un botón para insertar el mensaje que pide otro correo.
 - El prompt de la IA usa el paso real, el producto, los datos capturados (enmascarados) y los **mensajes canónicos** del flujo.
 

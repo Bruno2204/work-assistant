@@ -1,12 +1,12 @@
 import { useRef } from 'react';
 import { nombreVisiblePlan } from '@/lib/planes';
-import type { Plan, Producto } from '@/lib/types';
+import type { Plan, TipoOferta } from '@/lib/types';
 import { formatearFecha } from '../formato';
 
-const ETIQUETAS_TIPO: Record<Producto, string> = {
+const ETIQUETAS_TIPO: Record<TipoOferta, string> = {
   pospago: 'Pospago',
-  prepago_porta: 'Prepago porta',
-  prepago_nueva_esim: 'Prepago eSIM',
+  prepago_porta: 'Porta Prepago (eSIM o CAC)',
+  prepago_nueva_esim: 'Nueva Prepago eSIM',
 };
 
 type Props = {

@@ -3,6 +3,7 @@ import {
   detectarDatos,
   detectarEnMensajes,
   modalidadConfirmadaDeTexto,
+  pasoConfirmadoDeTexto,
 } from './detecciones';
 import type { MensajeChat } from './respondio';
 
@@ -139,6 +140,19 @@ Nacionalidad: MEXICO`);
       ),
     ).toBe('esim');
     expect(modalidadConfirmadaDeTexto('Hola, ¿cómo estás?')).toBeNull();
+  });
+
+  it('reconoce el mensaje canónico de datos de facturación como Facturación y cierre', () => {
+    expect(
+      pasoConfirmadoDeTexto(`Ahora para continuar, nos podria brindar los siguientes datos en el siguiente orden:
+
+➡️ CALLE:
+➡️ NUMERO EXTERIOR:
+➡️ NÚMERO INTERIOR:
+➡️ CÓDIGO POSTAL:
+➡️ COLONIA:`),
+    ).toBe('c_facturacion');
+    expect(pasoConfirmadoDeTexto('¿Me comparte su calle y colonia?')).toBeNull();
   });
 
   it('en el mensaje de equipo no compatible no detecta eSIM, solo CAC', () => {

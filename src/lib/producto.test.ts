@@ -41,20 +41,50 @@ describe('etiquetaProducto', () => {
     ).toBe('nueva 13 CAC');
   });
 
-  it('para prepago no repite la modalidad implícita', () => {
+  it('distingue las variantes de prepago en el campo Producto', () => {
     expect(
       etiquetaProducto(
-        estado({ producto: 'prepago_porta', branch: 'portabilidad', modalidad: 'cac' }),
+        estado({
+          producto: 'prepago_porta',
+          branch: 'portabilidad',
+          modalidad: null,
+        }),
         PLANES,
       ),
-    ).toBe('prepago');
+    ).toBe('porta prepago');
 
     expect(
       etiquetaProducto(
-        estado({ producto: 'prepago_nueva_esim', branch: 'linea_nueva', modalidad: 'esim' }),
+        estado({
+          producto: 'prepago_porta',
+          branch: 'portabilidad',
+          modalidad: 'esim',
+        }),
         PLANES,
       ),
-    ).toBe('prepago eSIM');
+    ).toBe('porta prepago eSIM');
+
+    expect(
+      etiquetaProducto(
+        estado({
+          producto: 'prepago_porta',
+          branch: 'portabilidad',
+          modalidad: 'cac',
+        }),
+        PLANES,
+      ),
+    ).toBe('porta prepago CAC');
+
+    expect(
+      etiquetaProducto(
+        estado({
+          producto: 'prepago_nueva_esim',
+          branch: 'linea_nueva',
+          modalidad: 'esim',
+        }),
+        PLANES,
+      ),
+    ).toBe('nueva prepago eSIM');
   });
 
   it('sin rama usa solo el número, sin “Pro”', () => {
@@ -177,6 +207,13 @@ describe('esEsim', () => {
   it('detecta eSIM por modalidad, producto o paso', () => {
     expect(esEsim(estado({ modalidad: 'esim' }))).toBe(true);
     expect(esEsim(estado({ producto: 'prepago_nueva_esim' }))).toBe(true);
+    expect(esEsim(estado({ producto: 'prepago_porta' }))).toBe(false);
+    expect(esEsim(estado({ producto: 'prepago_porta', modalidad: 'esim' }))).toBe(
+      true,
+    );
+    expect(esEsim(estado({ producto: 'prepago_porta', modalidad: 'cac' }))).toBe(
+      false,
+    );
     expect(esEsim(estado({ stepId: 's_valida_equipo' }))).toBe(true);
     expect(esEsim(estado({ modalidad: 'cac' }))).toBe(false);
   });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  actualizarTextoPro13,
   agregarPlanesFaltantes,
   detectarPlanes,
   duplicarPlan,
@@ -81,9 +82,8 @@ describe('planes iniciales (SPEC §8.3)', () => {
     expect(pro20.textoCliente).toContain('💰 Solo $155 al mes');
     expect(pro20.textoCliente).toContain('📅 Los primeros 2 meses, luego $309/mes');
 
-    // El SPEC pide no "armonizar" esta aparente inconsistencia del PRO 30.
     const pro30 = planes.find((plan) => plan.id === 'pro-30')!;
-    expect(pro30.textoCliente).toContain('YouTube Premium gratis por 2 meses');
+    expect(pro30.textoCliente).toContain('YouTube Premium gratis por 3 meses');
   });
 
   it('no deja espacios al final de las líneas', () => {
@@ -254,6 +254,35 @@ describe('agregarPlanesFaltantes', () => {
 
   it('devuelve el mismo arreglo si no falta nada', () => {
     expect(agregarPlanesFaltantes(semillas, semillas)).toBe(semillas);
+  });
+});
+
+describe('actualizarTextoPro13', () => {
+  const semillas = crearPlanesIniciales(AHORA);
+  const semilla = semillas.find((plan) => plan.id === 'pro-13')!;
+
+  it('cambia el texto viejo con “Bono ilimitado” por el vigente', () => {
+    const viejo = {
+      ...semilla,
+      textoCliente: '📦 PLAN *PRO 13 ILIMITADO*\n\n📲 Bono ilimitado por 1 año! (PUJ 60 GB) Despues de los 12 meses 13 GB.',
+    };
+
+    const resultado = actualizarTextoPro13([viejo], semilla);
+
+    expect(resultado[0]!.textoCliente).toBe(semilla.textoCliente);
+    expect(resultado[0]!.textoCliente).toContain('Datos ilimitados por 12 meses');
+  });
+
+  it('respeta un texto editado que ya no dice “Bono ilimitado”', () => {
+    const editado = { ...semilla, textoCliente: 'Texto personalizado del agente' };
+
+    expect(actualizarTextoPro13([editado], semilla)).toEqual([editado]);
+  });
+
+  it('no toca otros planes', () => {
+    const otro = { ...semillas[0]!, textoCliente: 'Bono ilimitado de prueba' };
+
+    expect(actualizarTextoPro13([otro], semilla)).toEqual([otro]);
   });
 });
 

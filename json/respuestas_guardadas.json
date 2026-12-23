@@ -1057,6 +1057,16 @@
       "estado": "activo"
     },
     {
+      "id": "fq10",
+      "trigger": "fq10",
+      "categoria": "sim_fisica_cac",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pregunta si puede recoger su SIM hoy o mañana y no se puede (ej. hoy es sábado o domingo): responder con la fecha real de entrega y preguntar qué día le acomoda",
+      "tipo": "mensaje",
+      "texto": "No disculpe, no podemos asignarle el retiro de su SIM para hoy ni mañana. La fecha más cercana que podemos asignarle es a partir de la fecha de entrega. Si no puedes ese día, dime qué día te acomoda.",
+      "estado": "activo"
+    },
+    {
       "id": "fq1",
       "trigger": "fq1",
       "categoria": "faq_proceso",
@@ -1896,6 +1906,46 @@
       "estado": "activo"
     },
     {
+      "id": "prp6",
+      "trigger": "prp6",
+      "categoria": "prepago",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente pregunta si la primera recarga es gratis",
+      "tipo": "mensaje",
+      "texto": "No, la primer recarga no es gratis",
+      "estado": "activo"
+    },
+    {
+      "id": "plazo1",
+      "trigger": "plazo1",
+      "categoria": "facturacion_costos",
+      "paso_flujo": "p_confirmo_plan",
+      "cuando_usar": "Cliente pregunta cuánto dura un plan (ej. PRO 9) o si puede cancelarlo",
+      "tipo": "mensaje",
+      "texto": "Los planes no tienen plazos forzosos, así que puedes cancelarlo cuando quieras. Pero te recomiendo mantener el plan por al menos 3 meses para disfrutar todos los beneficios del plan contratado.",
+      "estado": "activo"
+    },
+    {
+      "id": "curp1",
+      "trigger": "curp1",
+      "categoria": "datos_cliente",
+      "paso_flujo": "s_datos_personales",
+      "cuando_usar": "Cliente pregunta para qué se solicita la CURP",
+      "tipo": "mensaje",
+      "texto": "La CURP se solicita para validar tu identidad, comprobar que tus datos estén correctamente a tu nombre, y realizar el trámite de forma segura.",
+      "estado": "activo"
+    },
+    {
+      "id": "acum1",
+      "trigger": "acum1",
+      "categoria": "facturacion_costos",
+      "paso_flujo": "cualquiera",
+      "cuando_usar": "Cliente con plan pospago pregunta si los GB son acumulables para el siguiente mes",
+      "tipo": "mensaje",
+      "texto": "No, los GB no son acumulables, se reinician mes a mes",
+      "estado": "activo"
+    },
+    {
       "id": "pro13apps",
       "trigger": "pro13apps",
       "categoria": "oferta",
@@ -1910,9 +1960,19 @@
       "trigger": "pro13post",
       "categoria": "oferta",
       "paso_flujo": "p_confirmo_plan",
-      "cuando_usar": "Cliente pregunta qué recibe en el Plan PRO 13 después de los 12 meses",
+      "cuando_usar": "Cliente pregunta cuántos datos recibe en el Plan PRO 13 después de los 12 meses o si pasa a 13 GB por mes",
       "tipo": "mensaje",
-      "texto": "En el Plan PRO 13, después de los 12 meses recibes 13 GB mensuales, con WhatsApp, Instagram y Facebook ilimitados permanentemente.",
+      "texto": "El Plan PRO 13 ILIMITADO tiene datos ilimitados por 12 meses; después de los 12 meses recibes 13 GB mensuales, con WhatsApp, Instagram y Facebook ilimitados permanentemente.",
+      "estado": "activo"
+    },
+    {
+      "id": "pro13redes",
+      "trigger": "pro13redes",
+      "categoria": "oferta",
+      "paso_flujo": "p_confirmo_plan",
+      "cuando_usar": "Cliente pregunta si el Plan PRO 13 incluye redes sociales",
+      "tipo": "mensaje",
+      "texto": "Sí, el Plan PRO 13 incluye WhatsApp, Instagram y Facebook ilimitados permanentemente.",
       "estado": "activo"
     },
     {
@@ -2003,6 +2063,16 @@
       "cuando_usar": "Cliente pregunta si el plan o la recarga incluye hotspot",
       "tipo": "mensaje",
       "texto": "Sí, cuenta con Hotspot incluido sin costo adicional, para que puedas compartir internet a otros dispositivos sin inconvenientes",
+      "estado": "activo"
+    },
+    {
+      "id": "dir1",
+      "trigger": "dir1",
+      "categoria": "datos_cliente",
+      "paso_flujo": "c_facturacion",
+      "cuando_usar": "Cliente no puede dar su dirección para facturación (ej. no tiene calle, es ejido): pedir la dirección que aparece en su INE",
+      "tipo": "mensaje",
+      "texto": "En ese caso, ¿me puede brindar la dirección que aparece en su INE?",
       "estado": "activo"
     },
     {

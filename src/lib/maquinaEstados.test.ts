@@ -3,12 +3,16 @@ import { crearEstadoChat, type ChatState } from './chat';
 import { PASOS } from './flujo';
 import {
   aplicarTransicion,
+  cambiarModalidad,
   cambiarPaso,
   cambiarProducto,
   cambiarRama,
   corregirRamaPorDn,
   esPasoOmitido,
   normalizarEstado,
+  normalizarModalidad,
+  normalizarProducto,
+  productoPrepagoParaEstado,
   solicitudPortabilidadPendiente,
   sugerirPaso,
   tipificacionSugerida,
@@ -68,9 +72,6 @@ describe('máquina de estados (flujo único)', () => {
     expect(esPasoOmitido('p_dn', 'linea_nueva')).toBe(true);
     expect(esPasoOmitido('p_dn', 'portabilidad')).toBe(false);
     expect(esPasoOmitido('p_dn', null, 'prepago_nueva_esim')).toBe(true);
-    expect(esPasoOmitido('s_valida_equipo', 'portabilidad', 'prepago_porta')).toBe(
-      true,
-    );
     // Facturación y cierre aplica a todos (en prepago solo lleva el cierre).
     expect(esPasoOmitido('c_facturacion', 'portabilidad', 'prepago_porta')).toBe(
       false,
@@ -78,6 +79,55 @@ describe('máquina de estados (flujo único)', () => {
     expect(esPasoOmitido('s_datos_personales', 'portabilidad', 'pospago')).toBe(
       false,
     );
+    // Porta Prepago también intenta eSIM primero: ningún producto omite la validación.
+    expect(
+      esPasoOmitido('s_valida_equipo', 'portabilidad', 'prepago_porta'),
+    ).toBe(false);
+  });
+
+  it('Porta Prepago arranca sin entrega confirmada y la modalidad se elige en el flujo', () => {
+    const inicial = estado('s_datos_personales', {
+      producto: 'prepago_porta',
+      branch: 'portabilidad',
+    });
+
+    expect(inicial.modalidad).toBeNull();
+    expect(cambiarModalidad(inicial, 'esim')).toMatchObject({
+      producto: 'prepago_porta',
+      branch: 'portabilidad',
+      modalidad: 'esim',
+    });
+    expect(cambiarModalidad(inicial, 'cac')).toMatchObject({
+      producto: 'prepago_porta',
+      modalidad: 'cac',
+    });
+
+    expect(transicionesDe('s_datos_personales', 'prepago_porta')).toEqual([
+      expect.objectContaining({ destino: 's_valida_equipo' }),
+    ]);
+  });
+
+  it('confirma prepago según rama y entrega ya marcadas', () => {
+    expect(
+      productoPrepagoParaEstado(
+        estado('p_saludo', { branch: 'linea_nueva', modalidad: 'cac' }),
+      ),
+    ).toBe('prepago_nueva_esim');
+    expect(
+      productoPrepagoParaEstado(
+        estado('p_saludo', { branch: 'portabilidad', modalidad: 'esim' }),
+      ),
+    ).toBe('prepago_porta');
+    expect(productoPrepagoParaEstado(estado('p_saludo'))).toBe(
+      'prepago_porta',
+    );
+  });
+
+  it('migra los productos intermedios de Porta Prepago al producto único', () => {
+    expect(normalizarProducto('prepago_porta_esim')).toBe('prepago_porta');
+    expect(normalizarProducto('prepago_porta_cac')).toBe('prepago_porta');
+    expect(normalizarModalidad('prepago_porta_esim', null)).toBe('esim');
+    expect(normalizarModalidad('prepago_porta_cac', null)).toBe('cac');
   });
 
   it('fija eSIM o CAC al elegir compatibilidad', () => {
@@ -96,22 +146,22 @@ describe('máquina de estados (flujo único)', () => {
     ).toBe('cac');
   });
 
-  it('cambiar a prepago fija la modalidad implícita', () => {
+  it('cambiar a prepago no aclara la entrega de Porta Prepago', () => {
     expect(cambiarProducto(estado('p_saludo'), 'prepago_porta').modalidad).toBe(
-      'cac',
+      null,
     );
     expect(
       cambiarProducto(estado('p_saludo'), 'prepago_nueva_esim').modalidad,
     ).toBe('esim');
   });
 
-  it('cambiar a prepago portabilidad limpia el paso de eSIM', () => {
+  it('cambiar a prepago portabilidad conserva el paso de validación de equipo', () => {
     const siguiente = cambiarProducto(estado('s_valida_equipo'), 'prepago_porta');
 
     expect(siguiente).toMatchObject({
       producto: 'prepago_porta',
       branch: 'portabilidad',
-      stepId: 's_datos_personales',
+      stepId: 's_valida_equipo',
     });
   });
 
@@ -141,7 +191,7 @@ describe('máquina de estados (flujo único)', () => {
     expect(cambiarProducto(porta, 'prepago_nueva_esim')).toMatchObject({
       producto: 'prepago_porta',
       branch: 'portabilidad',
-      modalidad: 'cac',
+      modalidad: 'esim',
     });
   });
 
@@ -209,7 +259,7 @@ describe('máquina de estados (flujo único)', () => {
     expect(corregirRamaPorDn(prepagoEsim)).toMatchObject({
       branch: 'portabilidad',
       producto: 'prepago_porta',
-      modalidad: 'cac',
+      modalidad: 'esim',
     });
   });
 
@@ -318,8 +368,8 @@ describe('máquina de estados (flujo único)', () => {
       captured: { dn: '5614978701', curp: 'GODE561231HDFRRT09' },
     });
 
-    // En prepago, con CURP ya se puede buscar el CAC aunque no haya CP.
-    expect(sugerirPaso(conCurp)).toBe('n_cac_entrega');
+    // En Porta Prepago, con CURP pasa a validar el equipo (eSIM primero).
+    expect(sugerirPaso(conCurp)).toBe('s_valida_equipo');
   });
 
   it('el orden de la fase 1 es DN, línea activa y NIP', () => {
@@ -427,13 +477,21 @@ describe('máquina de estados (flujo único)', () => {
     expect(sugerirPaso(estado('s_datos_personales'))).toBeNull();
   });
 
-  it('en prepago portabilidad pide CAC con la CURP, sin confirmar CP', () => {
+  it('en Porta Prepago con CURP valida equipo, salvo que ya esté marcado CAC', () => {
     const conCurp = estado('s_datos_personales', {
       producto: 'prepago_porta',
       branch: 'portabilidad',
       captured: { curp: 'GODE561231HDFRRT09' },
     });
-    expect(sugerirPaso(conCurp)).toBe('n_cac_entrega');
+    expect(sugerirPaso(conCurp)).toBe('s_valida_equipo');
+
+    const conCurpCac = estado('s_datos_personales', {
+      producto: 'prepago_porta',
+      branch: 'portabilidad',
+      modalidad: 'cac',
+      captured: { curp: 'GODE561231HDFRRT09' },
+    });
+    expect(sugerirPaso(conCurpCac)).toBe('n_cac_entrega');
 
     const sinCurp = estado('s_datos_personales', {
       producto: 'prepago_porta',
@@ -497,7 +555,7 @@ describe('máquina de estados (flujo único)', () => {
     expect(sugerirPaso(completo)).toBe('s_valida_equipo');
   });
 
-  it('en prepago, con datos completos pasa a CAC sin pedir línea activa', () => {
+  it('en Porta Prepago, con datos completos pasa a validar equipo sin pedir línea activa', () => {
     const completo = estado('p_linea_activa', {
       producto: 'prepago_porta',
       branch: 'portabilidad',
@@ -509,7 +567,7 @@ describe('máquina de estados (flujo único)', () => {
     });
 
     expect(solicitudPortabilidadPendiente(completo)).toBeNull();
-    expect(sugerirPaso(completo)).toBe('n_cac_entrega');
+    expect(sugerirPaso(completo)).toBe('s_valida_equipo');
   });
 
   it('con datos personales pero sin CURP sigue en el paso de datos', () => {
@@ -554,7 +612,7 @@ describe('máquina de estados (flujo único)', () => {
     ]);
     expect(
       transicionesDe('s_datos_personales', 'prepago_porta').map((t) => t.destino),
-    ).toEqual(['n_cac_entrega']);
+    ).toEqual(['s_valida_equipo']);
     expect(transicionesDe('s_valida_equipo', 'pospago').map((t) => t.destino)).toEqual([
       'c_facturacion',
       'n_cac_entrega',

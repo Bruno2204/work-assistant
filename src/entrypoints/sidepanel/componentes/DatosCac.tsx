@@ -32,7 +32,7 @@ export function DatosCac({ copiado, onCopiar }: Props) {
         <label htmlFor="datos-cac">Pegá el CAC, la dirección y la fecha</label>
         <textarea
           id="datos-cac"
-          rows={5}
+          rows={3}
           value={texto}
           onChange={(evento) => setTexto(evento.target.value)}
           placeholder={`CAC Hermosillo\n\nCalle: Blvd. Solidaridad 56, Col: El Sahuaro, Hermosillo, Sonora, Cp: 83170\n03/11/2026`}

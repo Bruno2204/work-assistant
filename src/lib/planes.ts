@@ -1,4 +1,4 @@
-import type { Plan, Producto } from './types';
+import type { Plan, TipoOferta } from './types';
 
 /**
  * Helpers puros del editor de planes: creación, duplicado, export/import.
@@ -165,6 +165,29 @@ export function agregarPlanesFaltantes(existentes: Plan[], semillas: Plan[]): Pl
   return faltantes.length > 0 ? [...existentes, ...faltantes] : existentes;
 }
 
+/**
+ * Migra el texto viejo del PRO 13 ("Bono ilimitado...") al vigente del seed,
+ * solo si el agente no lo editó. Si ya no tiene esa redacción, se respeta.
+ */
+export function actualizarTextoPro13(existentes: Plan[], semilla: Plan): Plan[] {
+  let cambio = false;
+
+  const resultado = existentes.map((plan) => {
+    if (plan.id !== 'pro-13' || !plan.textoCliente.includes('Bono ilimitado')) {
+      return plan;
+    }
+
+    cambio = true;
+    return {
+      ...plan,
+      textoCliente: semilla.textoCliente,
+      actualizadoEn: semilla.actualizadoEn,
+    };
+  });
+
+  return cambio ? resultado : existentes;
+}
+
 export function exportarPlanesJSON(
   planes: Plan[],
   ahora: string = new Date().toISOString(),
@@ -187,7 +210,7 @@ function fechaISO(valor: unknown): string | null {
   return Number.isNaN(fecha.getTime()) ? null : fecha.toISOString();
 }
 
-function esProducto(valor: unknown): valor is Producto {
+function esTipoOferta(valor: unknown): valor is TipoOferta {
   return (
     valor === 'pospago' ||
     valor === 'prepago_porta' ||
@@ -201,7 +224,7 @@ export function esPlan(valor: unknown): valor is Plan {
   return (
     typeof valor.id === 'string' &&
     typeof valor.nombre === 'string' &&
-    (valor.tipo === undefined || esProducto(valor.tipo)) &&
+    (valor.tipo === undefined || esTipoOferta(valor.tipo)) &&
     typeof valor.precioPrimerMes === 'string' &&
     typeof valor.precioDespues === 'string' &&
     typeof valor.activo === 'boolean' &&
@@ -267,9 +290,9 @@ function normalizarPlanImportado(
   const notas = texto(valor.notasInternas);
   const soloLineaNueva = valor.soloLineaNueva === true;
 
-  let tipo: Producto = 'pospago';
+  let tipo: TipoOferta = 'pospago';
   if (valor.tipo !== undefined) {
-    if (esProducto(valor.tipo)) {
+    if (esTipoOferta(valor.tipo)) {
       tipo = valor.tipo;
     } else {
       advertencias.push(

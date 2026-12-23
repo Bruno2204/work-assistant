@@ -87,6 +87,9 @@ json/
 - Los planes y ofertas se citan **literales**: no reescribir precios, gigas, vigencias ni emojis.
 - **Respuestas de precio:** una frase simple ("El Plan X cuesta $… el primer mes, luego $… al mes"), sin pegar el bloque completo ni emojis decorativos.
 - **Espejo de palabras:** si el cliente dice "chip", "recoger" o "recargas", usar esas palabras en vez de "SIM", "retirar" o "prepago".
+- **Para qué la CURP:** validar la identidad, comprobar que los datos estén a nombre del titular y realizar el trámite de forma segura.
+- **GB no acumulables (solo pospago):** en los planes pospago los GB no se acumulan para el siguiente mes; se reinician mes a mes. No aplica a prepago.
+- **PRO 13 guardado:** si el texto en `chrome.storage` todavía dice "Bono ilimitado", se migra al texto vigente del seed solo si no fue editado. Redes sociales: WhatsApp, Instagram y Facebook ilimitados permanentemente.
 - Los mensajes de flujo son **plantillas deterministas**: se insertan tal cual, sin pasar por el LLM. La IA se usa para dudas libres, objeciones y reformulaciones.
 - Un paso pide **un solo bloque de datos**; no adelantar datos de pasos posteriores.
 
@@ -106,21 +109,21 @@ json/
 
 - **Orden:** saludar → confirmar plan y producto → pedir número → confirmar línea activa → NIP → datos personales → eSIM → SIM física/CAC (si no es compatible) → facturación y cierre → registro interno (Venta).
 - **Línea nueva:** se omiten número, línea activa y NIP.
-- **Prepago portabilidad:** sin eSIM; los datos personales incluyen CP y se va directo a CAC.
-- **Prepago después de la promo:** al terminar los 12 meses de portabilidad o los 3 de línea nueva eSIM, $100 = 4 GB / 14 días con apps y llamadas ilimitadas. La recarga no es obligatoria inmediatamente al terminar la anterior.
+- **Prepago (Porta Prepago y Nueva Prepago eSIM):** **Porta Prepago** tiene la misma oferta de recargas para eSIM y SIM física. Se trata como porta pospago: arranca sin aclarar el envío en el campo Producto (`porta prepago`), primero intenta eSIM validando equipo y, si el cliente no acepta o el equipo no es compatible, pasa a SIM física en CAC y pide CP en ese paso. Cuando la entrega se confirma, el Producto pasa a `porta prepago eSIM` o `porta prepago CAC`. **Nueva Prepago eSIM** es solo línea nueva. En forms, cuando Porta Prepago se confirma como eSIM, se carga como **Portabilidad Prepago** y en **forma de envío** se elige **Esim**.
+- **Prepago después de la promo:** al terminar los 12 meses de portabilidad o los 3 de línea nueva eSIM, $100 = 4 GB / 14 días con apps y llamadas ilimitadas. La recarga no es obligatoria inmediatamente al terminar la anterior. La primera recarga no es gratis.
 - **Cierre:** va dentro de **Facturación y cierre**. En pospago se piden los datos y después se manda el cierre; en prepago el mismo paso muestra solo el cierre. Al terminar, `c_registro` queda como **Venta**.
 - **Línea no activa:** ofrecer línea nueva.
-- **eSIM:** solo se envía a correos **Gmail o iCloud**. Si el correo no es de esos dominios, avisar y pedir otro (mensaje canónico en `flujo.ts`). La captura de `*#06#` debe mostrar el **código EID**; el IMEI solo no confirma compatibilidad — si no aparece, pedir que deslice el cuadro. En portabilidad eSIM, la línea se corta en 24-48 h y se reconoce cuando la línea actual deja de tener señal, llamadas, SMS y datos; ahí se activa la eSIM.
+- **eSIM:** solo se envía a correos **Gmail o iCloud**. Si el correo no es de esos dominios, avisar y pedir otro (mensaje canónico en `flujo.ts`). La captura de `*#06#` debe mostrar el **código EID**; el IMEI solo no confirma compatibilidad — si no aparece, pedir que deslice el cuadro. Al pedir la captura se pide directamente el código EID. En portabilidad eSIM, la línea se corta en 24-48 h y se reconoce cuando la línea actual deja de tener señal, llamadas, SMS y datos; ahí se activa la eSIM.
 - **Promociones exclusivas del canal:** si se gestiona en sucursal u otro medio se pierden; por este canal no hay fianza ($220) ni costo de SIM. Nosotros gestionamos el proceso y asignamos el retiro o eSIM.
 - **Mexicanos:** INE original y vigente es el documento estándar; si no tiene, pasaporte original y vigente (también sirve para eSIM). Sin ninguno, ofrecer titular alterno (solo CAC).
 - **Extranjeros:** Tarjeta de Residencia Permanente obligatoria; pasaporte obligatorio para eSIM. Solo residencia → CAC. Sin residencia/pasaporte → titular alterno (CAC).
 - **Menores de edad:** no vender; ofrecer continuar a nombre de un adulto o tutor (padre, madre o tutor) presente y de acuerdo. Solo CAC.
 - **Titular alterno / tutor:** incluir siempre la frase de presencia y consentimiento. Solo CAC.
 - **Volver a Movistar:** si era Movistar y se cambió a otra compañía, preguntar hace cuánto; debe esperar 30 días desde el cambio para volver.
-- **Etiqueta de producto:** `porta 30 eSIM`, `nueva 13 CAC`, `prepago`, `prepago eSIM`.
+- **Etiqueta de producto:** `porta 30 eSIM`, `nueva 13 CAC`, `porta prepago` (entrega sin confirmar), `porta prepago eSIM`, `porta prepago CAC`, `nueva prepago eSIM`.
 - **Detección de plan:** "Pro 30", "Pro 13", "Pro ilimitado" → tarjeta con **Confirmar plan**.
-- **Pistas de palabras clave:** "nueva/nuevo" → **Es línea nueva**; "eSIM" → **Es eSIM**; "SIM física/centro de atención/CAC" → **Es CAC**; "recarga/recargas" → **Es prepago**.
-- **Fecha de entrega:** +1 día; si hoy es sábado o domingo, +2. "Mañana" solo si es al día siguiente; si no, "el día lunes 30/11/2026". Si preguntan si es mañana, usar la fecha real: sábado → lunes, domingo → martes.
+- **Pistas de palabras clave:** "nueva/nuevo" → **Es línea nueva**; "eSIM" → **Es eSIM**; "SIM física/centro de atención/CAC" → **Es CAC**; "recarga/recargas" → **Es prepago**. En la ficha, **Producto** elige Porta Prepago (la entrega se confirma en el flujo) o Nueva Prepago eSIM; la etiqueta del campo Producto aclara eSIM/CAC recién al confirmarse.
+- **Fecha de entrega:** +1 día; si hoy es sábado o domingo, +2. "Mañana" solo si es al día siguiente; si no, "el día lunes 30/11/2026". Si preguntan si es mañana, usar la fecha real: sábado → lunes, domingo → martes. Si preguntan por recoger hoy o mañana y no se puede, responder que no es posible hoy ni mañana, dar la fecha más cercana y preguntar qué día le acomoda; ahí sí va "Disculpe" porque es un pedido que no se puede cumplir.
 - **Sin señal:** "Te quedarás sin señal mañana a partir de las 00:00 hs" si la entrega es al día siguiente; si no, "el día … a partir de las 00:00 hs".
 - **Sin envío a domicilio:** nunca se ofrece ni se menciona. Se ofrece el día siguiente y, si el cliente no puede, se pregunta qué día le acomoda o si prefiere uno posterior.
 - **FVC** = fecha de entrega de la SIM.
@@ -129,9 +132,11 @@ json/
 
 - Hitos M0–M6 completos según el README.
 - Flujo implementado: `producto` en el estado, un solo flujo con mensajes dinámicos (`mensajesParaEstado`) y pasos omitidos por producto/rama, regla de fecha y botones de copiar mensaje en la tarjeta del paso (copian al portapapeles, no insertan).
-- Ofertas: 8 planes pospago (incluye el **PRO 10 ANUAL**, solo para línea nueva, con `soloLineaNueva`) + 3 recargas confirmadas, con `tipo` y editor en Planes. La IA recibe solo las del producto. **PRO 9:** $179 al mes con 9 GB + WhatsApp, Instagram y Facebook ilimitados. **PRO 13 ILIMITADO:** datos ilimitados por 12 meses para todas las apps (incluye TikTok y Maps); después, 13 GB + WhatsApp, Instagram y Facebook ilimitados permanentemente. **PUJ** = Política de Uso Justo: 60 GB/mes, 12 Mbps de bajada / 50 Mbps de subida; al superar, 1 Mbps sin cargos extra.
+- Ofertas: 8 planes pospago (incluye el **PRO 10 ANUAL**, solo para línea nueva, con `soloLineaNueva`) + 3 recargas confirmadas, con `tipo` y editor en Planes. La IA recibe solo las del producto. **PRO 9:** $179 al mes con 9 GB + WhatsApp, Instagram y Facebook ilimitados. **PRO 13 ILIMITADO:** datos ilimitados por 12 meses para todas las apps (incluye TikTok y Maps); después, 13 GB + WhatsApp, Instagram y Facebook ilimitados permanentemente. Decir "datos ilimitados", no "bono ilimitado". **PUJ** = Política de Uso Justo: 60 GB/mes, 12 Mbps de bajada / 50 Mbps de subida; al superar, 1 Mbps sin cargos extra.
 - **Planes anuales:** solo el **PRO 10**, exclusivo para línea nueva. Los planes mensuales se pagan solo mensualmente, con cargo recurrente.
 - **Hotspot:** todos los planes pospago y todas las promociones de recargas lo incluyen sin costo adicional.
+- **Plazos:** los planes no tienen plazo forzoso; se pueden cancelar cuando el cliente quiera, pero se recomienda mantenerlos al menos 3 meses para disfrutar todos los beneficios.
+- **Dirección de facturación:** si el cliente no puede dar su dirección (ej. ejido, sin calle), pedir la dirección que aparece en su INE.
 - Nombre del titular: se extrae del bloque de CURP pegado (`curpBloque.ts`). Los comentarios se leen con `[data-pw="comment-bubble"]` y sus `<br>` se convierten a saltos de línea; queda un respaldo por contenido.
 - Dirección de mensajes: se usa `[is-incoming][message-id]` para no confundir la cita de una respuesta con el mensaje real.
 - Detección de plan, etiqueta de producto y validación de correo eSIM implementadas.
@@ -139,7 +144,7 @@ json/
 - **Instrucción para la IA**: campo libre en “Sugerir respuesta” que se manda al prompt, se enmascara y no se envía al cliente.
 - Consulta de CP → CACs: abre la tienda, tipea el CP y presiona Buscar. El CP **no se confirma ni se guarda**: solo se usa para consultar. Al buscar, el flujo pasa solo a CAC y el botón de fecha queda disponible. El panel copia la lista completa con un solo botón.
 - Consulta de CURP: abre gob.mx, rellena, presiona Buscar y lee la tabla **Datos del solicitante**; con el resultado se confirman solos la CURP, el nombre del titular, la nacionalidad y la fecha de nacimiento, y se ofrece **Copiar datos del CURP** (sin documento probatorio). Una CURP suelta no se confirma sin consultarla.
-- **Rellenar datos del checkout:** botón flotante que aparece **solo** en `/flujo-ventas/plan-sin-equipo/checkout/`. Completa el paso 1 con **datos de prueba aleatorios** (nombre, apellidos, correo, teléfono y fecha de un adulto) y elige la fecha en el calendario de la página. No escribe CURP, no marca el aviso de privacidad y no presiona Continuar. Ver `docs/checkout-form.md`.
+- **Rellenar datos del checkout:** botón flotante que aparece **solo** en `/flujo-ventas/plan-sin-equipo/checkout/`. Completa el paso 1 con **datos de prueba aleatorios** (nombre, apellidos, correo, teléfono y fecha de un adulto) y elige la fecha en el calendario de la página. No escribe CURP, marca el aviso de privacidad (`#acceptPrivacy`, no el de marketing) y no presiona Continuar. Ver `docs/checkout-form.md`.
 - **Follows de seguimiento:** si pasan 5 minutos sin respuesta del cliente, la ficha muestra **Enviar Follow** (azul claro) al lado de **Copiar datos de línea**. Copia al portapapeles, nunca envía. Hasta 3 follows si el cliente ya brindó un dato y 1 si no brindó nada; uno cada 5 minutos, sin repetir los ya enviados. Si ya se mandó el mensaje de gestión ("¡Tu gestión está en proceso!"), no se ofrece follow. Textos y lógica en `src/lib/follows.ts`.
 - FAQ: `json/respuestas_guardadas.json` es la semilla; se copia sola a `chrome.storage.local` al instalar y las FAQ nuevas se suman sin pisar ediciones.
 - Pendientes principales: probar la consulta de CP/CACs en la página real, probar comentarios/reglas reales y confirmar las recargas restantes. Ver `docs/pendientes.md`.

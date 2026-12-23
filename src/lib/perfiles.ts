@@ -8,7 +8,7 @@ import {
 } from './chat';
 import { pasoPorId } from './flujo';
 import { esIdentificacion } from './identificacion';
-import { normalizarEstado } from './maquinaEstados';
+import { normalizarEstado, normalizarModalidad, normalizarProducto } from './maquinaEstados';
 
 const NOMBRE_DB = 'asistente-movistar';
 const ALMACEN = 'clients';
@@ -299,16 +299,13 @@ function normalizarEstadoImportado(
     valor.branch === 'portabilidad' || valor.branch === 'linea_nueva'
       ? valor.branch
       : null;
-  const producto =
-    valor.producto === 'pospago' ||
-    valor.producto === 'prepago_porta' ||
-    valor.producto === 'prepago_nueva_esim'
-      ? valor.producto
-      : null;
-  const modalidad =
+  const modalidad = normalizarModalidad(
+    valor.producto,
     valor.modalidad === 'esim' || valor.modalidad === 'cac'
       ? valor.modalidad
-      : null;
+      : null,
+  );
+  const producto = normalizarProducto(valor.producto, modalidad);
 
   const captured: ChatState['captured'] = {};
   if (esObjeto(valor.captured)) {

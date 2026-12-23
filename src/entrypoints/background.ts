@@ -6,7 +6,7 @@ import { esResultadoCp, esUrlCac, URL_CAC, type ResultadoCp } from '@/lib/cac';
 import { enmascarar } from '@/lib/enmascarar';
 import { cargarFaqs, faqsParaPrompt } from '@/lib/faqs';
 import { siguienteDiaEntrega } from '@/lib/fechaEntrega';
-import { PASO_INICIAL, type Producto } from '@/lib/flujo';
+import { PASO_INICIAL, ofertasParaProducto, type Producto } from '@/lib/flujo';
 import type { ResultadoCurp, ResultadoRecarga } from '@/lib/gobmx';
 import { crearProveedorDesdeAjustes } from '@/lib/llm/crear';
 import { pedirSugerencia, type ResultadoSugerencia } from '@/lib/llm/sugerencia';
@@ -30,7 +30,7 @@ import type {
   ResultadoInsercion,
 } from '@/lib/respondio';
 import { ETIQUETAS_IDENTIFICACION } from '@/lib/identificacion';
-import type { DatosCapturados, Plan } from '@/lib/types';
+import type { DatosCapturados } from '@/lib/types';
 
 const URL_RESPONDIO = 'https://app.respond.io/';
 const CLAVE_HISTORIAL = 'respondio:historialPestanas:v1';
@@ -350,28 +350,6 @@ async function escribirProductoEnPestanaRespondio(
         'No se pudo conectar con Respond.io. Recargá la pestaña e intentá de nuevo.',
     };
   }
-}
-
-function ofertasParaProducto(
-  planes: Plan[],
-  producto?: Producto | null,
-): Plan[] {
-  if (!producto) return planes;
-
-  if (producto === 'pospago') {
-    return planes.filter((plan) => (plan.tipo ?? 'pospago') === 'pospago');
-  }
-
-  if (producto === 'prepago_porta') {
-    return planes.filter((plan) => {
-      const tipo = plan.tipo ?? 'pospago';
-      return tipo === 'prepago_porta' || tipo === 'prepago_nueva_esim';
-    });
-  }
-
-  return planes.filter(
-    (plan) => (plan.tipo ?? 'pospago') === 'prepago_nueva_esim',
-  );
 }
 
 function formatearCapturados(capturados: DatosCapturados | undefined): string {

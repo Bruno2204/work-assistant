@@ -106,6 +106,8 @@ describe('construirPrompt', () => {
 
     expect(sistema).toContain('NO digas "mañana"');
     expect(sistema).toContain('si hoy es sábado, la más cercana es el lunes');
+    expect(sistema).toContain('No disculpe, no podemos asignarle');
+    expect(sistema).toContain('dime qué día te acomoda');
   });
 
   it('indica cuándo se queda sin señal con la fecha de entrega', () => {
@@ -130,6 +132,7 @@ describe('construirPrompt', () => {
 
     expect(sistema).toContain('el IMEI solo no confirma compatibilidad');
     expect(sistema).toContain('código EID');
+    expect(sistema).not.toContain('NO menciones el EID');
     expect(sistema).toContain('deslice el cuadro hacia abajo');
   });
 

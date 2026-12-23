@@ -27,11 +27,19 @@ export function buscarPlan(elegido: string | undefined, planes: Plan[]): Plan | 
 
 /**
  * Etiqueta para el campo Producto de Respond.io:
- * "porta 30 eSIM", "nueva 13 CAC", "prepago", "prepago eSIM".
+ * "porta 30 eSIM", "nueva 13 CAC", "porta prepago", "porta prepago eSIM",
+ * "porta prepago CAC", "nueva prepago eSIM".
+ *
+ * En Porta Prepago la entrega no se aclara hasta que el flujo la confirma.
  */
 export function etiquetaProducto(estado: ChatState, planes: Plan[]): string {
-  if (estado.producto === 'prepago_porta') return 'prepago';
-  if (estado.producto === 'prepago_nueva_esim') return 'prepago eSIM';
+  const modalidad =
+    estado.modalidad === 'esim' ? 'eSIM' : estado.modalidad === 'cac' ? 'CAC' : '';
+
+  if (estado.producto === 'prepago_porta') {
+    return ['porta prepago', modalidad].filter(Boolean).join(' ');
+  }
+  if (estado.producto === 'prepago_nueva_esim') return 'nueva prepago eSIM';
 
   const plan = buscarPlan(estado.captured.planElegido, planes);
 
@@ -40,9 +48,6 @@ export function etiquetaProducto(estado: ChatState, planes: Plan[]): string {
   const tipo =
     rama === 'linea_nueva' ? 'nueva' : rama === 'portabilidad' ? 'porta' : '';
   const numero = plan ? planCorto(plan.nombre) : '';
-  const modalidad =
-    estado.modalidad === 'esim' ? 'eSIM' : estado.modalidad === 'cac' ? 'CAC' : '';
-
   return [tipo, numero, modalidad].filter(Boolean).join(' ');
 }
 

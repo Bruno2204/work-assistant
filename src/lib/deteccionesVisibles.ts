@@ -46,11 +46,12 @@ export function esLineaNueva(
  * pregunta (el CP de facturación se captura en su propio paso).
  */
 export function pideCodigoPostal(
-  producto: Producto | null,
+  _producto: Producto | null,
   modalidad: Modalidad | null,
 ): boolean {
-  // Prepago con portabilidad siempre va a CAC, aunque falte marcar la modalidad.
-  return modalidad === 'cac' || producto === 'prepago_porta';
+  // Solo cuando la entrega ya es SIM física en CAC. En eSIM no se pide y en
+  // Porta Prepago sin entrega confirmada tampoco (primero se intenta eSIM).
+  return modalidad === 'cac';
 }
 
 function estaConfirmada(

@@ -25,15 +25,22 @@ function textoDelEditor(editor: HTMLElement): string {
   return (editor.textContent ?? '').replace(/\u00a0/g, ' ');
 }
 
-async function confirmarTexto(editor: HTMLElement, texto: string): Promise<boolean> {
-  const buscado = texto.trim();
+/** Colapsa espacios y saltos: Quill separa párrafos en nodos y `textContent` los pega. */
+function normalizarTexto(texto: string): string {
+  return texto.replace(/\s+/g, ' ').trim();
+}
 
+async function confirmarTexto(editor: HTMLElement, antes: string): Promise<boolean> {
+  // Basta con que el contenido haya crecido: Quill separa los párrafos en
+  // nodos y puede convertir el markdown (asteriscos), así que comparar el
+  // texto literal con `textContent` fallaba y se reintentaba con cada método,
+  // duplicando el mensaje.
   for (let intento = 0; intento < INTENTOS_CONFIRMACION; intento += 1) {
-    if (textoDelEditor(editor).includes(buscado)) return true;
+    if (normalizarTexto(textoDelEditor(editor)).length > antes.length) return true;
     await esperar(ESPERA_MS);
   }
 
-  return textoDelEditor(editor).includes(buscado);
+  return normalizarTexto(textoDelEditor(editor)).length > antes.length;
 }
 
 function intentarExecCommand(doc: Document, texto: string) {
@@ -91,14 +98,16 @@ export async function insertarTextoEnCompositor(
   editor.focus();
   colocarCursorAlFinal(doc, editor);
 
+  const antes = normalizarTexto(textoDelEditor(editor));
+
   intentarExecCommand(doc, texto);
-  if (!(await confirmarTexto(editor, texto))) {
+  if (!(await confirmarTexto(editor, antes))) {
     intentarPegado(editor, texto);
   }
-  if (!(await confirmarTexto(editor, texto))) {
+  if (!(await confirmarTexto(editor, antes))) {
     insertarPorDom(editor, texto);
   }
-  if (!(await confirmarTexto(editor, texto))) {
+  if (!(await confirmarTexto(editor, antes))) {
     return {
       ok: false,
       motivo:

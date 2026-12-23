@@ -1,9 +1,9 @@
 import { siguienteDiaEntrega } from './fechaEntrega';
 import { esExtranjero } from './nacionalidad';
-import type { DatosCapturados, Producto } from './types';
+import type { DatosCapturados, Plan, Producto, TipoOferta } from './types';
 import type { Tipificacion } from './tipificaciones';
 
-export type { Producto } from './types';
+export type { Producto, TipoOferta } from './types';
 
 /**
  * Flujo de venta real (docs/flujo-venta.md).
@@ -18,14 +18,68 @@ export type { Producto } from './types';
  */
 
 export const NOMBRES_PRODUCTO: Record<Producto, string> = {
+  pospago: 'Pospago',
+  prepago_porta: 'Porta Prepago',
+  prepago_nueva_esim: 'Nueva Prepago eSIM',
+};
+
+export const NOMBRES_OFERTA: Record<TipoOferta, string> = {
   pospago: 'Pospago (plan mensual)',
-  prepago_porta: 'Prepago con portabilidad (recargas + SIM física)',
+  prepago_porta: 'Prepago con portabilidad (recargas, misma oferta para eSIM o SIM física)',
   prepago_nueva_esim: 'Prepago línea nueva eSIM (recargas)',
 };
 
-/** Prepago (portabilidad o línea nueva eSIM): no pide datos de facturación. */
-export function esProductoPrepago(producto: Producto | null): boolean {
-  return producto === 'prepago_porta' || producto === 'prepago_nueva_esim';
+export const PRODUCTOS: Producto[] = [
+  'pospago',
+  'prepago_porta',
+  'prepago_nueva_esim',
+];
+
+export function esProducto(valor: unknown): valor is Producto {
+  return typeof valor === 'string' && (PRODUCTOS as string[]).includes(valor);
+}
+
+/** Porta Prepago: primero se intenta eSIM; si no acepta o no es compatible, CAC. */
+export function esPrepagoPorta(producto: Producto | null | undefined): boolean {
+  return producto === 'prepago_porta';
+}
+
+/** Cualquier variante de prepago (recargas). */
+export function esProductoPrepago(producto: Producto | null | undefined): boolean {
+  return esPrepagoPorta(producto) || producto === 'prepago_nueva_esim';
+}
+
+/** Tipo de oferta comercial que corresponde al producto del chat. */
+export function ofertaDeProducto(producto: Producto | null | undefined): TipoOferta | null {
+  if (!producto) return null;
+  if (producto === 'pospago') return 'pospago';
+  if (esPrepagoPorta(producto)) return 'prepago_porta';
+  return 'prepago_nueva_esim';
+}
+
+/** Ofertas activas que ve la IA según el producto del chat. */
+export function ofertasParaProducto(
+  planes: Plan[],
+  producto?: Producto | null,
+): Plan[] {
+  if (!producto) return planes;
+
+  const oferta = ofertaDeProducto(producto);
+  if (oferta === 'pospago') {
+    return planes.filter((plan) => (plan.tipo ?? 'pospago') === 'pospago');
+  }
+
+  if (oferta === 'prepago_porta') {
+    // Si la línea no está activa se ofrece la Nueva Prepago eSIM.
+    return planes.filter((plan) => {
+      const tipo = plan.tipo ?? 'pospago';
+      return tipo === 'prepago_porta' || tipo === 'prepago_nueva_esim';
+    });
+  }
+
+  return planes.filter(
+    (plan) => (plan.tipo ?? 'pospago') === 'prepago_nueva_esim',
+  );
 }
 
 /**
@@ -90,13 +144,6 @@ export const MENSAJE_DATOS_PERSONALES_LINEA_NUEVA = `Bien, para activar tu líne
 ➡️Correo electrónico:
 ➡️Número de contacto:
 ➡️CURP:`;
-
-export const MENSAJE_DATOS_PERSONALES_PREPAGO = `Genial, ahora para continuar con tu cambio requerimos:
-
-➡️Correo electrónico:
-➡️N° de contacto adicional: (distinto al número que desea pasar a Movistar):
-➡️CURP:
-➡️Código Postal:`;
 
 /** Mismo mensaje que ya usaba la extensión: ofrecer eSIM + pedir captura de *#06#. */
 export const MENSAJE_ESIM = `¿Te gustaría realizar el proceso en modalidad eSIM? Así podrás activar tu línea de forma digital y sin necesidad de acudir a una sucursal.
@@ -187,16 +234,33 @@ export const MENSAJE_CIERRE_PREPAGO = `Bien, haremos el cambio de compañía a n
 export const MENSAJE_CIERRE_PREPAGO_ESIM = `Bien, haremos la línea nueva (con número nuevo) a nombre de {nombreTitular}`;
 
 /**
- * Registro interno de la línea. Se copia desde Facturación y cierre.
+ * Registro de la línea. Se copia desde Facturación y cierre.
  * A un extranjero no se le copia registro.
  */
-export const MENSAJE_REGISTRO_ESIM = `/m mx`;
+export const MENSAJE_REGISTRO_ESIM = `Antes de finalizar, te comento que por disposición oficial será necesario vincular tu línea móvil.
 
-export const MENSAJE_REGISTRO_CAC = `/pre y pos`;
+1º: Activa tu línea, una vez que te llegue el QR al correo que nos has proporcionado.
+2º. Una vez completada la activación, debes:
+* Ingresar a https://movistar.registrotelefonico.com/registro
+o al enlace recibido por mensaje de texto, y vincular tu línea con INE o pasaporte original y vigente.
+* Registrar tus datos asociados a tu número de teléfono.
+* Recibirás un código vía SMS (OTP) que será necesario para validar tu identidad.
+3º: Una vez finalizado el registro, marca al *611 para validar que la línea esté activa (envío de SMS, llamadas, uso de datos).`;
+
+export const MENSAJE_REGISTRO_CAC = `Antes de finalizar, te comento que por disposición oficial será necesario vincular tu línea móvil.
+
+Para la activación de la línea:
+
+1º: Activa tu línea.
+2º. Una vez completada la activación, debes:
+* Ingresar a https://movistar.registrotelefonico.com/registro o al enlace recibido por mensaje de texto, y vincular tu línea con INE o pasaporte original y vigente.
+* Registrar tus datos asociados a tu número de teléfono.
+* Recibirás un código vía SMS (OTP) que será necesario para validar tu identidad.
+3º: Una vez finalizado el registro, marca al *611 para validar que la línea esté activa (envío de SMS, llamadas, uso de datos).`;
 
 /**
- * Gestión interna según producto y entrega. Se copia desde Facturación y
- * cierre. En prepago no aplica.
+ * Mensajes de gestión según producto y entrega. Se copian desde Facturación y
+ * cierre. En prepago portabilidad no aplica.
  */
 /**
  * Primer mensaje de la gestión. Cuando ya se envió, la venta está cerrada y no
@@ -223,9 +287,45 @@ export const MENSAJE_GESTION_PREPAGO_CAC = `${INICIO_MENSAJE_GESTION}
 
 📝 Recuerda que para retirar debes llevar tu INE vigente.`;
 
-export const MENSAJE_GESTION_PORTA_ESIM = `/porta esim`;
+export const MENSAJE_GESTION_PORTA_ESIM = `${INICIO_MENSAJE_GESTION}
 
-export const MENSAJE_GESTION_NUEVA_ESIM = `/m l`;
+🔄 En el transcurso del día recibirás tu número de orden por este mismo canal, y el codigo QR para activar tu eSIM en un plazo de 24 a 48 horas.
+
+❎ *Si recibes el correo antes de tu fecha de cambio, No escanear el QR hasta quedarte sin línea con tu compañía actual, ya que la esim podría dañarse.*
+
+Ten en cuenta que tu línea tiene un cargo único por apertura de $160, que se dividirá en 4 pagos de $40 durante los primeros meses.`;
+
+export const MENSAJE_GESTION_NUEVA_ESIM = `${INICIO_MENSAJE_GESTION}
+
+🔄 En el transcurso del día recibirás tu número de orden por este mismo canal.
+
+En un plazo de 24 horas recibirás un correo con el QR a escanear para Activar tu Esim
+
+Ten en cuenta que tu línea tiene un cargo único por apertura de $160, que se dividirá en 4 pagos de $40 durante los primeros meses.
+
+✅ Si *después de 24 horas* ya verificaste tu casilla de correo electrónico, incluyendo la carpeta de Spam o Correo no deseado, y aún no recibiste tu código QR, comunícate con el siguiente canal de atención para que puedan ayudarte con la recepción del mismo y así completar la activación de tu eSIM (clic en el siguiente enlace)
+
+Atención especializada eSIM:
+https://wa.me/message/T674ZWMYIATPK1`;
+
+/** Prepago eSIM no tiene cargo por apertura: mismo texto sin el párrafo de $160. */
+export const MENSAJE_GESTION_PREPAGO_ESIM = `${INICIO_MENSAJE_GESTION}
+
+🔄 En el transcurso del día recibirás tu número de orden por este mismo canal.
+
+En un plazo de 24 horas recibirás un correo con el QR a escanear para Activar tu Esim
+
+✅ Si *después de 24 horas* ya verificaste tu casilla de correo electrónico, incluyendo la carpeta de Spam o Correo no deseado, y aún no recibiste tu código QR, comunícate con el siguiente canal de atención para que puedan ayudarte con la recepción del mismo y así completar la activación de tu eSIM (clic en el siguiente enlace)
+
+Atención especializada eSIM:
+https://wa.me/message/T674ZWMYIATPK1`;
+
+/** Prepago eSIM de portabilidad no tiene cargo por apertura: mismo texto sin $160. */
+export const MENSAJE_GESTION_PORTA_PREPAGO_ESIM = `${INICIO_MENSAJE_GESTION}
+
+🔄 En el transcurso del día recibirás tu número de orden por este mismo canal, y el codigo QR para activar tu eSIM en un plazo de 24 a 48 horas.
+
+❎ *Si recibes el correo antes de tu fecha de cambio, No escanear el QR hasta quedarte sin línea con tu compañía actual, ya que la esim podría dañarse.*`;
 
 /**
  * Mensaje de cierre que corresponde según la rama y el producto.
@@ -330,7 +430,7 @@ export const GRUPOS_FLUJO: { titulo: string; pasos: PasoFlujo[] }[] = [
         id: 'p_linea_no_activa',
         titulo: 'Línea no activa: ofrecer línea nueva',
         descripcion:
-          'Si la línea no está activa, ofrecer continuar con línea nueva. En prepago, ofrecer además la oferta prepago eSIM.',
+          'Si la línea no está activa, ofrecer continuar con línea nueva. En prepago, ofrecer además la oferta Nueva Prepago eSIM.',
         tipificacion: null,
         mensajesCliente: [
           {
@@ -355,23 +455,18 @@ export const GRUPOS_FLUJO: { titulo: string; pasos: PasoFlujo[] }[] = [
         id: 's_datos_personales',
         titulo: 'Datos personales',
         descripcion:
-          'Pedir correo, contacto y CURP. En prepago con portabilidad se agrega el código postal.',
+          'Pedir correo, contacto y CURP. En portabilidad (pospago o Porta Prepago) el CP no se pide acá: solo en CAC si el cliente no acepta eSIM o el equipo no es compatible.',
         tipificacion: 'Prospecto – datos personales',
         mensajesCliente: [
           {
-            texto: MENSAJE_DATOS_PERSONALES_PREPAGO,
-            etiqueta: 'Datos + CP',
-            cuando: 'Prepago con portabilidad',
-          },
-          {
             texto: MENSAJE_DATOS_PERSONALES_LINEA_NUEVA,
             etiqueta: 'Datos (línea nueva)',
-            cuando: 'Línea nueva (pospago o prepago eSIM)',
+            cuando: 'Línea nueva (pospago o Nueva Prepago eSIM)',
           },
           {
             texto: MENSAJE_DATOS_PERSONALES,
             etiqueta: 'Datos (portabilidad)',
-            cuando: 'Portabilidad pospago',
+            cuando: 'Portabilidad pospago o Porta Prepago',
           },
         ],
       },
@@ -379,7 +474,7 @@ export const GRUPOS_FLUJO: { titulo: string; pasos: PasoFlujo[] }[] = [
         id: 's_valida_equipo',
         titulo: 'eSIM: ofrecer y validar equipo',
         descripcion:
-          'Ofrecer eSIM, pedir la captura de *#06# y verificar que aparezca el código EID. El IMEI solo no confirma compatibilidad. Al confirmarlo como apto, sigue Facturación y cierre. Omitir en prepago con portabilidad.',
+          'Ofrecer eSIM, pedir la captura de *#06# y verificar que aparezca el código EID. El IMEI solo no confirma compatibilidad. Aplica a todos los productos: en Porta Prepago se intenta primero la eSIM; si el cliente no acepta o el equipo no es compatible, sigue SIM física en CAC. Al confirmarlo como apto, sigue Facturación y cierre.',
         tipificacion: 'Prospecto – Validación eSIM',
         mensajesCliente: [
           {
@@ -396,7 +491,7 @@ export const GRUPOS_FLUJO: { titulo: string; pasos: PasoFlujo[] }[] = [
         id: 'n_cac_entrega',
         titulo: 'SIM física / CAC',
         descripcion:
-          'Si el equipo no es compatible (o es prepago con portabilidad): ofrecer SIM física, pedir CP, compartir los CACs y acordar la fecha de entrega.',
+          'Si el equipo no es compatible o el cliente no acepta eSIM: ofrecer SIM física, pedir CP, compartir los CACs y acordar la fecha de entrega.',
         tipificacion: 'Prospecto – CAC',
         mensajesCliente: [
           {
@@ -451,7 +546,7 @@ export const GRUPOS_FLUJO: { titulo: string; pasos: PasoFlujo[] }[] = [
           {
             texto: MENSAJE_CIERRE_PREPAGO,
             etiqueta: 'Mensaje de cierre',
-            cuando: 'Cierre de prepago con portabilidad',
+            cuando: 'Cierre de Porta Prepago (eSIM o CAC)',
           },
           {
             texto: MENSAJE_CIERRE_PREPAGO_ESIM,
@@ -543,13 +638,9 @@ export type EstadoMensajes = {
 };
 
 function mensajeDatosPersonales(estado: EstadoMensajes): MensajeCliente {
-  if (estado.producto === 'prepago_porta') {
-    return {
-      texto: MENSAJE_DATOS_PERSONALES_PREPAGO,
-      etiqueta: 'Datos + CP',
-    };
-  }
-
+  // En portabilidad (pospago o Porta Prepago) no se pide CP en este paso:
+  // se pide recién en CAC si el cliente no acepta eSIM o el equipo no es
+  // compatible.
   if (
     estado.branch === 'linea_nueva' ||
     estado.producto === 'prepago_nueva_esim'
@@ -574,14 +665,10 @@ function mensajesCac(estado: EstadoMensajes): MensajeCliente[] {
   // Sin búsqueda de CACs todavía: ofrecer SIM física y pedir el CP. El CP no se
   // confirma ni se guarda; solo se usa para consultar los centros.
   if (!cacsConsultados) {
-    // En prepago con portabilidad la SIM física es la única entrega: no se
-    // anuncia una incompatibilidad que no existe.
-    if (estado.producto !== 'prepago_porta') {
-      mensajes.push({
-        texto: MENSAJE_NO_ESIM_1,
-        etiqueta: 'Ofrecer SIM física',
-      });
-    }
+    mensajes.push({
+      texto: MENSAJE_NO_ESIM_1,
+      etiqueta: 'Ofrecer SIM física',
+    });
 
     mensajes.push({
       texto: MENSAJE_NO_ESIM_2,
@@ -615,7 +702,6 @@ function modalidadEfectiva(
   estado: EstadoMensajes,
 ): 'esim' | 'cac' | null {
   if (estado.modalidad) return estado.modalidad;
-  if (estado.producto === 'prepago_porta') return 'cac';
   if (estado.producto === 'prepago_nueva_esim') return 'esim';
   return null;
 }
@@ -635,8 +721,13 @@ function registroDeLinea(estado: EstadoMensajes): MensajeCliente | null {
   return null;
 }
 
-/** Gestión interna: pospago CAC, portabilidad eSIM y línea nueva eSIM. */
+/**
+ * Gestión interna: pospago CAC, portabilidad eSIM y línea nueva eSIM.
+ * A un extranjero no se le inserta gestión: usa otros textos.
+ */
 function gestionDeLinea(estado: EstadoMensajes): MensajeCliente | null {
+  if (esExtranjero(estado.captured.nacionalidad)) return null;
+
   const modalidad = modalidadEfectiva(estado);
 
   if (estado.producto === 'pospago' && modalidad === 'cac') {
@@ -653,15 +744,26 @@ function gestionDeLinea(estado: EstadoMensajes): MensajeCliente | null {
     };
   }
 
-  if (modalidad === 'esim' && estado.producto !== 'prepago_porta') {
-    const esLineaNueva =
-      estado.branch === 'linea_nueva' ||
-      estado.producto === 'prepago_nueva_esim';
+  if (estado.producto === 'prepago_porta' && modalidad === 'esim') {
+    return {
+      texto: MENSAJE_GESTION_PORTA_PREPAGO_ESIM,
+      etiqueta: 'Gestión',
+    };
+  }
+
+  if (modalidad === 'esim') {
+    if (estado.producto === 'prepago_nueva_esim') {
+      return {
+        texto: MENSAJE_GESTION_PREPAGO_ESIM,
+        etiqueta: 'Gestión',
+      };
+    }
 
     return {
-      texto: esLineaNueva
-        ? MENSAJE_GESTION_NUEVA_ESIM
-        : MENSAJE_GESTION_PORTA_ESIM,
+      texto:
+        estado.branch === 'linea_nueva'
+          ? MENSAJE_GESTION_NUEVA_ESIM
+          : MENSAJE_GESTION_PORTA_ESIM,
       etiqueta: 'Gestión',
     };
   }

@@ -74,14 +74,14 @@ Ya están cargadas las tres ofertas confirmadas (ver `docs/flujo-venta.md` §2).
 - Completa el paso 1 con **datos de prueba aleatorios**: nombre, apellidos, correo Gmail, teléfono de 10 dígitos, fecha de nacimiento de un adulto (18–70 años), sexo y estado.
 - La fecha se elige en el calendario propio del checkout (el input es `readonly`), así la página genera el RFC.
 - No escribe ni compara CURP: la página la genera sola.
-- No marca el aviso de privacidad y no presiona Continuar.
+- Marca el aviso de privacidad (`#acceptPrivacy`); no toca el de marketing. No presiona Continuar.
 - Mapa del DOM y comportamiento del calendario/RFC: `docs/checkout-form.md`.
 
 **Falta:**
 
 - Probar en la página real: revisar el calendario, el RFC generado (`#rfc`) y el paso 2.
 - Confirmar que no aparece el botón en el resto de la tienda (la ruta se restringe en el manifest).
-- Checkout eSIM: con `#tipo_sim` distinto de `SIM Fisica` la página deshabilita los campos personales; el botón avisa y no escribe.
+- Checkout eSIM: con `#tipo_sim` distinto de `SIM Fisica` la página deshabilita los campos personales; el botón no escribe y muestra "No se pudo rellenar" un momento.
 - Decidir si más adelante el botón debe usar los datos reales de la ficha del cliente en vez de datos de prueba.
 
 **Aceptación:** el botón completa el paso 1 con datos válidos y deja el RFC/CURP generados, sin que el agente escriba campo por campo.

@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import type { ChatState } from '@/lib/chat';
+import type { ResultadoInsercion } from '@/lib/respondio';
 import { siguienteDiaEntrega } from '@/lib/fechaEntrega';
 import {
   GRUPOS_FLUJO,
@@ -29,6 +31,7 @@ type Props = {
   onAplicarTransicion: (transicion: Transicion) => void;
   onUsarSugerencia: () => void;
   onCopiar: (texto: string) => void;
+  onInsertarMensaje: (texto: string) => Promise<ResultadoInsercion>;
 };
 
 export function PasoFlujo({
@@ -42,7 +45,21 @@ export function PasoFlujo({
   onAplicarTransicion,
   onUsarSugerencia,
   onCopiar,
+  onInsertarMensaje,
 }: Props) {
+  const [insertando, setInsertando] = useState<string | null>(null);
+  const [resultado, setResultado] = useState<ResultadoInsercion | null>(null);
+
+  async function insertarMensaje(texto: string) {
+    setInsertando(texto);
+    setResultado(null);
+    try {
+      setResultado(await onInsertarMensaje(texto));
+    } finally {
+      setInsertando(null);
+    }
+  }
+
   const transiciones = transicionesDe(estado.stepId, estado.producto);
   const plan = buscarPlan(estado.captured.planElegido, planes);
   const paso = pasoPorId(estado.stepId);
@@ -124,18 +141,28 @@ export function PasoFlujo({
                   key={`${estado.stepId}-${indice}`}
                   type="button"
                   className="boton boton--chico"
-                  onClick={() => onCopiar(mensaje.texto)}
+                  onClick={() => void insertarMensaje(mensaje.texto)}
+                  disabled={insertando !== null}
                   title={mensaje.texto}
                 >
-                  {copiado === mensaje.texto ? 'Copiado' : mensaje.etiqueta}
+                  {insertando === mensaje.texto ? 'Insertando…' : mensaje.etiqueta}
                 </button>
               ))}
             </div>
 
             <p className="campo__ayuda">
-              Se copia al portapapeles. Pegalo en Respond.io y envialo vos. Si hay más
-              de un mensaje, copialos en orden.
+              Se inserta en el cuadro de Respond.io sin enviarlo. Revisalo y envialo vos.
+              Si hay más de un mensaje, insertalos en orden.
             </p>
+
+            {resultado &&
+              (resultado.ok ? (
+                <p className="aviso aviso--ok">
+                  Mensaje insertado en Respond.io. No se envió.
+                </p>
+              ) : (
+                <p className="aviso aviso--error">{resultado.motivo}</p>
+              ))}
           </>
         )}
       </div>

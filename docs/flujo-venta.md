@@ -22,11 +22,9 @@ flowchart TD
   X --> F
   G --> F
 
-  F --> H{¿Prepago con portabilidad?}
-  H -->|Sí| I[SIM física / CAC]
-  H -->|No| J[eSIM: ofrecer y validar equipo]
-  J -->|Compatible| K[Facturación y cierre]
-  J -->|No compatible| I
+  F --> J[eSIM: ofrecer y validar equipo]
+  J -->|Compatible y acepta| K[Facturación y cierre]
+  J -->|No compatible o no acepta| I[SIM física / CAC]
   I --> K
   K --> L[Registro interno: Venta]
 ```
@@ -49,7 +47,7 @@ flowchart TD
 | **Portabilidad** | Se conserva el número actual y se cambia de compañía. |
 | **Línea nueva** | Se asigna un número nuevo; no hay DN a portar ni NIP. |
 | **Pospago** | Plan de renta mensual (PRO 11 a PRO ILIMITADO). |
-| **Prepago** | Sin renta mensual; se usan recargas. Tiene dos ofertas distintas: portabilidad y línea nueva eSIM. |
+| **Prepago** | Sin renta mensual; se usan recargas. **Porta Prepago** (misma oferta para eSIM y SIM física: primero se intenta eSIM; si no acepta o el equipo no es compatible, sigue SIM física en CAC) y **Nueva Prepago eSIM** (solo línea nueva). En el campo Producto, Porta Prepago se aclara como `porta prepago eSIM` o `porta prepago CAC` recién cuando el flujo confirma la entrega. |
 | **Titular** | Persona a cuyo nombre queda la línea. Debe estar en México con INE o pasaporte original y vigente al recoger/activar. |
 | **FVC** | **Fecha de entrega de la SIM.** Es la misma fecha que se usa en el mensaje de CAC y en las plantillas internas (`ccps`, `ccpr`, `ccln`). |
 
@@ -68,8 +66,8 @@ De esto dependen los **mensajes** y los **pasos que se omiten**, no la estructur
 |---|---|---|
 | Pospago (PRO 9 / 11 / 13 / 16 / 20 / 30 / ILIMITADO) | Portabilidad | `A` |
 | Pospago (incluye PRO 10 ANUAL) | Línea nueva | `B` |
-| Prepago (recargas) | Portabilidad | `D` |
-| Prepago línea nueva eSIM | Línea nueva | `E` |
+| Porta Prepago (recargas) | Portabilidad: primero eSIM; si no acepta o no es compatible, SIM física en CAC | `D` |
+| Nueva Prepago eSIM (recargas) | Línea nueva | `E` |
 
 ### Planes pospago vigentes (8)
 
@@ -88,7 +86,7 @@ En la interfaz se muestran sin "PLAN" y con "Pro" (el nombre guardado puede segu
 
 El texto del plan se cita **literal** desde la base de planes. La IA no reescribe precios, gigas ni vigencias. El cierre usa el nombre corto ("Plan Pro 13"), no el nombre completo del seed.
 
-**PRO 13 ILIMITADO:** incluye **datos ilimitados por 12 meses para todas las apps** (incluye TikTok y Maps); después de los 12 meses, **13 GB mensuales con WhatsApp, Instagram y Facebook ilimitados permanentemente** (FAQ `pro13post`). Si preguntan por una app puntual, responder que sí porque el beneficio es para todas las apps (FAQ `pro13apps`).
+**PRO 13 ILIMITADO:** incluye **datos ilimitados por 12 meses para todas las apps** (incluye TikTok y Maps); después de los 12 meses, **13 GB mensuales con WhatsApp, Instagram y Facebook ilimitados permanentemente** (FAQ `pro13post`). Si preguntan por una app puntual, responder que sí porque el beneficio es para todas las apps (FAQ `pro13apps`). **No decir "bono ilimitado":** decir "datos ilimitados". Si preguntan si pasa a 13 GB por mes, responder que sí: datos ilimitados por 12 meses y después 13 GB mensuales.
 
 **PUJ = Política de Uso Justo:** 60 GB al mes para todas las apps, bajada de hasta 12 Mbps y subida de hasta 50 Mbps. Al superar los 60 GB se puede seguir navegando a 1 Mbps, sin cargos extra hasta la renovación mensual (FAQ `puj1`).
 
@@ -96,7 +94,9 @@ El texto del plan se cita **literal** desde la base de planes. La IA no reescrib
 
 Si en el chat o en un comentario aparece una mención como "Pro 30", "Pro 13" o "Pro ilimitado", el panel la detecta contra la base de planes y muestra un botón **Confirmar plan**. También se puede elegir el plan a mano en la ficha.
 
-**Rama automática:** al confirmar un **DN a portar** sin rama marcada, se asume **portabilidad** y la etiqueta pasa a `porta …`. El **DN manda sobre la rama**: si ya estaba marcada **línea nueva** y después se captura el número a portar, la rama se corrige sola a portabilidad (y `nueva 11` pasa a `porta 11`). Al revés no: marcar **Es línea nueva** descarta el DN a portar, porque una línea nueva no porta número. **Confirmar un dato no pisa lo ya confirmado:** confirmar el plan, **Es prepago**, **Es eSIM** o **Es CAC** no cambia la rama. La variante de prepago sigue a la rama: portabilidad → `prepago` (CAC); línea nueva → `prepago eSIM`. Al marcar **Es línea nueva** después de prepago, la variante pasa sola a `prepago eSIM`. Al confirmar el plan o marcar **Es prepago**, el campo **Producto (campo de Respond.io)** se completa solo y después se puede editar.
+**Rama automática:** al confirmar un **DN a portar** sin rama marcada, se asume **portabilidad** y la etiqueta pasa a `porta …`. El **DN manda sobre la rama**: si ya estaba marcada **línea nueva** y después se captura el número a portar, la rama se corrige sola a portabilidad (y `nueva 11` pasa a `porta 11`; en prepago, `nueva prepago eSIM` pasa a `porta prepago`). Al revés no: marcar **Es línea nueva** descarta el DN a portar, porque una línea nueva no porta número. **Confirmar un dato no pisa lo ya confirmado:** confirmar el plan, **Es prepago**, **Es eSIM** o **Es CAC** no cambia la rama. La variante de prepago sigue a la rama: portabilidad → `porta prepago` (sin aclarar entrega); línea nueva → `nueva prepago eSIM`. En **Porta Prepago** el campo Producto arranca como `porta prepago` sin aclarar el envío; cuando el flujo confirma la entrega pasa solo a `porta prepago eSIM` o `porta prepago CAC`. Al marcar **Es línea nueva** después de prepago, pasa sola a `nueva prepago eSIM`. Al confirmar el plan o marcar **Es prepago**, el campo **Producto (campo de Respond.io)** se completa solo y después se puede editar. En la ficha, el selector **Producto** permite elegir **Porta Prepago** (la entrega se decide en el flujo, primero eSIM) o **Nueva Prepago eSIM**.
+
+> **Forms:** cuando la entrega de **Porta Prepago** ya se confirmó como eSIM, la venta se carga como **Portabilidad Prepago** y en **forma de envío** se elige **Esim**. La oferta de recargas es la misma que para SIM física (CAC).
 
 ### Etiqueta de producto (campo Producto de Respond.io)
 
@@ -106,11 +106,13 @@ Se arma con producto + rama + plan + entrega. El agente puede editarla y copiarl
 |---|---|
 | Pospago, portabilidad, PRO 30, eSIM | `porta 30 eSIM` |
 | Pospago, línea nueva, PRO 13, CAC | `nueva 13 CAC` |
-| Prepago portabilidad (siempre CAC) | `prepago` |
-| Prepago línea nueva eSIM | `prepago eSIM` |
+| Porta Prepago sin entrega confirmada | `porta prepago` |
+| Porta Prepago confirmada como eSIM | `porta prepago eSIM` |
+| Porta Prepago confirmada como SIM física (CAC) | `porta prepago CAC` |
+| Nueva Prepago eSIM | `nueva prepago eSIM` |
 | Pospago con plan pero sin rama definida | `30 eSIM` (solo el número, sin "Pro") |
 
-En prepago no se repite "porta" ni "CAC" porque ya están implícitos.
+En Porta Prepago la entrega no se aclara al inicio: primero se intenta eSIM y, si no acepta o no es compatible, sigue CAC. Recién con la entrega confirmada se pasa a `porta prepago eSIM` o `porta prepago CAC`. En **forms**, cuando se confirma eSIM, se carga como **Portabilidad Prepago** y forma de envío **Esim**.
 
 ### Pistas de palabras clave
 
@@ -217,13 +219,13 @@ Confirmadas el 24/11/2026 y cargadas en `src/lib/planesSeed.ts` como ofertas con
 | `recarga-200-porta` | `prepago_porta` | $200: 120 GB / 30 días la 1.ª recarga; 20 GB del mes 2 al 12. Apps ilimitadas. |
 | `recarga-100-esim` | `prepago_nueva_esim` | $100: 16 GB / 28 días; 8 GB del mes 2 al 3. Apps ilimitadas. |
 
-Si en el chat o en un comentario aparece la palabra **“recarga” o “recargas”**, el panel muestra una tarjeta **Prepago detectado** con botón **Es prepago**. Al confirmarla, el producto queda como prepago y la variante sigue a la rama ya confirmada: portabilidad → `prepago` (CAC); línea nueva → `prepago eSIM`. Si todavía no hay rama, se asume portabilidad y después se puede cambiar con **Es línea nueva**. En la ficha, **Plan de interés** también tiene la opción **Prepago**: las recargas no se listan una por una porque el cliente hace la recarga; basta con marcar el producto prepago.
+Si en el chat o en un comentario aparece la palabra **“recarga” o “recargas”**, el panel muestra una tarjeta **Prepago detectado** con botón **Es prepago**. Al confirmarla, la variante sigue a la rama: portabilidad → `porta prepago` (sin aclarar entrega; el flujo intenta eSIM primero y luego CAC si no acepta o no es compatible); línea nueva → `nueva prepago eSIM`. Si todavía no hay rama, se asume portabilidad y después se puede cambiar con **Es línea nueva** o el selector **Producto** de la ficha. En la ficha, **Plan de interés** también tiene la opción **Prepago**: las recargas no se listan una por una porque el cliente hace la recarga; **Producto** elige entre Porta Prepago y Nueva Prepago eSIM.
 
-El texto de cada una va literal en `textoCliente`. La IA recibe solo las ofertas del producto del chat:
+El texto de cada oferta va literal en `textoCliente`. La IA recibe solo las ofertas del producto del chat:
 
 - Pospago → solo planes pospago.
-- Prepago portabilidad → recargas de portabilidad **y** la de línea nueva eSIM (por si la línea no está activa).
-- Prepago línea nueva eSIM → solo `recarga-100-esim`.
+- Porta Prepago → recargas de portabilidad **y** la de Nueva Prepago eSIM (por si la línea no está activa).
+- Nueva Prepago eSIM → solo `recarga-100-esim`.
 
 **Después de la promoción (`r0`):** cuando terminan los **12 meses de portabilidad** o los **3 meses de línea nueva eSIM**, la recarga de $100 da **4 GB / 14 días**, con las mismas apps y llamadas ilimitadas. No está en `planesSeed` porque no se ofrece durante la promoción; se responde desde la FAQ (`prp4`). La recarga **no es obligatoria inmediatamente** al terminar la anterior (`prp5`).
 
@@ -262,10 +264,10 @@ producto, rama y entrega (`mensajesParaEstado` en `src/lib/flujo.ts`).
 | 2 | `p_confirmo_plan` | Confirmar plan y producto | Confirma plan + portabilidad o línea nueva. | Lead Calificado | Texto del plan. |
 | 3 | `p_dn` | Pedir número a portar | Llega un número de 10 dígitos. **Omitir en línea nueva.** | Lead Calificado | — |
 | 4 | `p_linea_activa` | Confirmar línea activa | Responde que sí recibe llamadas/SMS. **Omitir en línea nueva.** | Prospecto – validación línea activa | — |
-| 4b | `p_linea_no_activa` | Línea no activa: ofrecer línea nueva | Acepta pasar a línea nueva. | — | En prepago ofrece prepago eSIM. |
+| 4b | `p_linea_no_activa` | Línea no activa: ofrecer línea nueva | Acepta pasar a línea nueva. | — | En prepago ofrece Nueva Prepago eSIM. |
 | 5 | `p_nip` | Pedir NIP + vigencia | Llegan 4 dígitos + fecha. **Omitir en línea nueva.** | Prospecto – NIP | — |
-| 6 | `s_datos_personales` | Datos personales | Llegan correo, contacto y CURP (y CP en prepago porta). | Prospecto – datos personales | 3 variantes: porta pospago, línea nueva y prepago porta. |
-| 7 | `s_valida_equipo` | eSIM: ofrecer y validar equipo | El cliente manda la captura con el **EID**. **Omitir en prepago con portabilidad.** | Prospecto – Validación eSIM | 3 mensajes: oferta, EID y equipo compatible. |
+| 6 | `s_datos_personales` | Datos personales | Llegan correo, contacto y CURP (sin CP; el CP se pide en el paso CAC). | Prospecto – datos personales | 2 variantes: portabilidad (pospago o Porta Prepago) y línea nueva (pospago o Nueva Prepago eSIM). |
+| 7 | `s_valida_equipo` | eSIM: ofrecer y validar equipo | El cliente manda la captura con el **EID** o no acepta eSIM. En Porta Prepago se intenta primero eSIM; si no acepta o el equipo no es compatible, sigue SIM física en CAC. | Prospecto – Validación eSIM | 2 mensajes: oferta y pedido de captura con EID. |
 | 8 | `n_cac_entrega` | SIM física / CAC | El cliente elige CAC y se acuerda la entrega. | Prospecto – CAC | Sin búsqueda: ofrecer SIM física, pedir CP y fecha. Con CACs: lista + fecha. |
 | 9 | `c_facturacion` | Facturación y cierre | Llegan los datos de facturación (pospago) y se manda el cierre. | Prospecto – datos facturación | Pospago: facturación + cierre. Prepago: solo cierre. |
 | 10 | `c_registro` | Registro interno | Se llena la plantilla interna. **No es mensaje al cliente.** | **Venta** | — |
@@ -318,7 +320,7 @@ Genial, ahora para continuar con tu cambio requerimos:
 ➡️CURP:
 ```
 
-Línea nueva (pospago o prepago eSIM):
+Línea nueva (pospago o Nueva Prepago eSIM):
 
 ```text
 Bien, para activar tu línea nueva, necesitamos que nos proporciones:
@@ -328,16 +330,7 @@ Bien, para activar tu línea nueva, necesitamos que nos proporciones:
 ➡️CURP:
 ```
 
-Prepago con portabilidad (incluye CP para buscar CACs):
-
-```text
-Genial, ahora para continuar con tu cambio requerimos:
-
-➡️Correo electrónico:
-➡️N° de contacto adicional: (distinto al número que desea pasar a Movistar):
-➡️CURP:
-➡️Código Postal:
-```
+> **Porta Prepago** usa el mismo mensaje de portabilidad (sin CP), igual que pospago: primero se intenta eSIM y el CP recién se pide en el paso CAC si el cliente no acepta o el equipo no es compatible.
 
 **7. eSIM: ofrecer y validar equipo.** El paso muestra los tres mensajes; se copian en orden según la respuesta.
 
@@ -416,7 +409,7 @@ Debe acudir ÚNICAMENTE el Titular de la línea con su INE o Pasaporte original 
 *El día asignado a recoger el SIM, se le da de baja con su compañía actual automáticamente (No debe dar de baja la línea actual), dejando de tener línea ese único día hasta insertar el SIM Movistar.*
 ```
 
-> El último párrafo (baja automática) **solo va en portabilidad**. En línea nueva no se incluye. En prepago con portabilidad tampoco se anuncia la incompatibilidad: la SIM física es la única entrega.
+> El último párrafo (baja automática) **solo va en portabilidad**. En línea nueva no se incluye. En Porta Prepago es igual que en pospago: se ofrece SIM física y se pide el CP; si el equipo no es compatible o el cliente no acepta eSIM, se continúa con SIM física en CAC manteniendo la misma oferta de recargas.
 
 Si el cliente **no puede el día asignado** (por ejemplo, "el lunes no"), se corre la fecha y se pregunta qué día le acomoda; nunca se ofrece envío a domicilio:
 
@@ -440,6 +433,12 @@ Ahora para continuar, nos podria brindar los siguientes datos en el siguiente or
 ➡️ COLONIA:
 ```
 
+Si el cliente no puede dar su dirección (por ejemplo, no tiene calle o es ejido), pedir la dirección que aparece en su INE (FAQ `dir1`):
+
+```text
+En ese caso, ¿me puede brindar la dirección que aparece en su INE?
+```
+
 Cierre — portabilidad pospago:
 
 ```text
@@ -452,13 +451,13 @@ Cierre — línea nueva pospago:
 Bien, haremos la línea nueva (con número nuevo) a nombre de {NOMBRE COMPLETO DEL CLIENTE, EN MAYÚSCULAS} con el {plan}
 ```
 
-Cierre — prepago con portabilidad:
+Cierre — Porta Prepago (eSIM o CAC):
 
 ```text
 Bien, haremos el cambio de compañía a nombre de {NOMBRE COMPLETO DEL CLIENTE, EN MAYÚSCULAS}
 ```
 
-Cierre — prepago línea nueva eSIM:
+Cierre — Nueva Prepago eSIM:
 
 ```text
 Bien, haremos la línea nueva (con número nuevo) a nombre de {NOMBRE COMPLETO DEL CLIENTE, EN MAYÚSCULAS}
@@ -470,17 +469,92 @@ Bien, haremos la línea nueva (con número nuevo) a nombre de {NOMBRE COMPLETO D
 
 El orden de los botones del paso es: **Equipo compatible** (solo eSIM), **Datos de facturación** (solo pospago), **Mensaje de cierre**, **Registro** y **Gestión**. Las etiquetas ya no llevan el prefijo "Copiar".
 
-Además, este paso tiene dos botones internos, **Registro** y **Gestión** (no se envían al cliente):
+Además, este paso tiene dos botones internos, **Registro** y **Gestión** (no se envían al cliente). **A un extranjero no se le inserta ninguno de los dos**: usa otros textos.
 
 | Botón | Caso | Texto |
 |---|---|---|
-| Registro | eSIM | `/m mx` |
-| Registro | CAC | `/pre y pos` |
+| Registro | eSIM | Mensaje de vinculación de la línea para eSIM (abajo) |
+| Registro | CAC | Mensaje de vinculación de la línea para CAC (abajo) |
 | Registro | Extranjero | No se muestra |
 | Gestión | Pospago CAC | Mensaje de gestión (abajo) |
-| Gestión | Portabilidad eSIM | `/porta esim` |
-| Gestión | Línea nueva eSIM (pospago o prepago) | `/m l` |
-| Gestión | Prepago portabilidad (CAC) | Mensaje de gestión sin cargo por apertura |
+| Gestión | Portabilidad eSIM | Mensaje de gestión eSIM de portabilidad (abajo) |
+| Gestión | Línea nueva eSIM pospago | Mensaje de gestión eSIM de línea nueva (abajo) |
+| Gestión | Línea nueva eSIM prepago | Igual al de línea nueva eSIM, **sin cargo por apertura** |
+| Gestión | Porta Prepago (eSIM) | Mensaje de gestión de portabilidad eSIM, **sin cargo por apertura** |
+| Gestión | Porta Prepago (CAC) | Mensaje de gestión sin cargo por apertura |
+
+Registro — eSIM:
+
+```text
+Antes de finalizar, te comento que por disposición oficial será necesario vincular tu línea móvil.
+
+1º: Activa tu línea, una vez que te llegue el QR al correo que nos has proporcionado.
+2º. Una vez completada la activación, debes:
+* Ingresar a https://movistar.registrotelefonico.com/registro
+o al enlace recibido por mensaje de texto, y vincular tu línea con INE o pasaporte original y vigente.
+* Registrar tus datos asociados a tu número de teléfono.
+* Recibirás un código vía SMS (OTP) que será necesario para validar tu identidad.
+3º: Una vez finalizado el registro, marca al *611 para validar que la línea esté activa (envío de SMS, llamadas, uso de datos).
+```
+
+Registro — CAC:
+
+```text
+Antes de finalizar, te comento que por disposición oficial será necesario vincular tu línea móvil.
+
+Para la activación de la línea:
+
+1º: Activa tu línea.
+2º. Una vez completada la activación, debes:
+* Ingresar a https://movistar.registrotelefonico.com/registro o al enlace recibido por mensaje de texto, y vincular tu línea con INE o pasaporte original y vigente.
+* Registrar tus datos asociados a tu número de teléfono.
+* Recibirás un código vía SMS (OTP) que será necesario para validar tu identidad.
+3º: Una vez finalizado el registro, marca al *611 para validar que la línea esté activa (envío de SMS, llamadas, uso de datos).
+```
+
+Gestión — portabilidad eSIM:
+
+```text
+¡Tu gestión está en proceso!
+
+🔄 En el transcurso del día recibirás tu número de orden por este mismo canal, y el codigo QR para activar tu eSIM en un plazo de 24 a 48 horas.
+
+❎ *Si recibes el correo antes de tu fecha de cambio, No escanear el QR hasta quedarte sin línea con tu compañía actual, ya que la esim podría dañarse.*
+
+Ten en cuenta que tu línea tiene un cargo único por apertura de $160, que se dividirá en 4 pagos de $40 durante los primeros meses.
+```
+
+Gestión — línea nueva eSIM pospago:
+
+```text
+¡Tu gestión está en proceso!
+
+🔄 En el transcurso del día recibirás tu número de orden por este mismo canal.
+
+En un plazo de 24 horas recibirás un correo con el QR a escanear para Activar tu Esim
+
+Ten en cuenta que tu línea tiene un cargo único por apertura de $160, que se dividirá en 4 pagos de $40 durante los primeros meses.
+
+✅ Si *después de 24 horas* ya verificaste tu casilla de correo electrónico, incluyendo la carpeta de Spam o Correo no deseado, y aún no recibiste tu código QR, comunícate con el siguiente canal de atención para que puedan ayudarte con la recepción del mismo y así completar la activación de tu eSIM (clic en el siguiente enlace)
+
+Atención especializada eSIM:
+https://wa.me/message/T674ZWMYIATPK1
+```
+
+Gestión — línea nueva eSIM prepago, **sin cargo por apertura**:
+
+```text
+¡Tu gestión está en proceso!
+
+🔄 En el transcurso del día recibirás tu número de orden por este mismo canal.
+
+En un plazo de 24 horas recibirás un correo con el QR a escanear para Activar tu Esim
+
+✅ Si *después de 24 horas* ya verificaste tu casilla de correo electrónico, incluyendo la carpeta de Spam o Correo no deseado, y aún no recibiste tu código QR, comunícate con el siguiente canal de atención para que puedan ayudarte con la recepción del mismo y así completar la activación de tu eSIM (clic en el siguiente enlace)
+
+Atención especializada eSIM:
+https://wa.me/message/T674ZWMYIATPK1
+```
 
 Gestión — pospago CAC:
 
@@ -496,7 +570,7 @@ Gestión — pospago CAC:
 Ten en cuenta que tu línea tiene un cargo único por apertura de $160, que se dividirá en 4 pagos de $40 durante los primeros meses, que se verá reflejado en sus primeras 4 facturas mensuales
 ```
 
-Gestión — prepago portabilidad (CAC), **sin cargo por apertura**:
+Gestión — Porta Prepago (CAC), **sin cargo por apertura**:
 
 ```text
 ¡Tu gestión está en proceso!
@@ -506,6 +580,16 @@ Gestión — prepago portabilidad (CAC), **sin cargo por apertura**:
 ❗ El registro de línea únicamente lo debe realizar el titular de la línea.
 
 📝 Recuerda que para retirar debes llevar tu INE vigente.
+```
+
+Gestión — Porta Prepago (eSIM), **sin cargo por apertura**:
+
+```text
+¡Tu gestión está en proceso!
+
+🔄 En el transcurso del día recibirás tu número de orden por este mismo canal, y el codigo QR para activar tu eSIM en un plazo de 24 a 48 horas.
+
+❎ *Si recibes el correo antes de tu fecha de cambio, No escanear el QR hasta quedarte sin línea con tu compañía actual, ya que la esim podría dañarse.*
 ```
 
 **10. Registro interno (no es mensaje al cliente).** Se usan las plantillas `ccps` (pospago CAC), `ccpr` (prepago portabilidad), `ccln` (línea nueva CAC) y `espr` (línea nueva prepago eSIM) que ya están en `json/shortcuts.json`. Se pueden autocompletar con los datos capturados. **No se envían al cliente.**
@@ -520,12 +604,12 @@ El flujo es el mismo; solo se omiten pasos y cambian mensajes:
 |---|---|---|---|---|
 | Pospago + portabilidad | — | Portabilidad pospago | eSIM o CAC según equipo | Sí |
 | Pospago + línea nueva | `p_dn`, `p_linea_activa`, `p_linea_no_activa`, `p_nip` | Línea nueva | eSIM o CAC según equipo | Sí |
-| Prepago + portabilidad | `s_valida_equipo` | Prepago (incluye CP) | Siempre SIM física en CAC | No: el paso solo muestra el cierre |
-| Prepago + línea nueva eSIM | `p_dn`, `p_linea_activa`, `p_linea_no_activa`, `p_nip` | Línea nueva | Solo eSIM | No: el paso solo muestra el cierre |
+| Porta Prepago | — | Portabilidad pospago (sin CP) | Primero eSIM; si no acepta o no es compatible, SIM física en CAC (misma oferta) | No: el paso solo muestra el cierre |
+| Nueva Prepago eSIM | `p_dn`, `p_linea_activa`, `p_linea_no_activa`, `p_nip` | Línea nueva | Solo eSIM | No: el paso solo muestra el cierre |
 
 **Sin entrega a domicilio:** la SIM se recoge en el CAC o se activa por eSIM. Nunca se ofrece ni se menciona el envío a domicilio. Si el cliente no puede el día asignado, se ofrece un día posterior (ver §3.1, paso 8).
 
-**Línea no activa:** se ofrece continuar con línea nueva. En prepago con portabilidad la oferta pasa a prepago línea nueva eSIM (mismo paso de confirmación de plan).
+**Línea no activa:** se ofrece continuar con línea nueva. En Porta Prepago (eSIM o CAC) la oferta pasa a **Nueva Prepago eSIM** (mismo paso de confirmación de plan).
 
 **Correo de eSIM:** solo Gmail o iCloud. Si no lo es, el panel muestra una alerta y el mensaje canónico de `MENSAJE_CORREO_ESIM`.
 
@@ -542,13 +626,14 @@ Aplican a toda entrega en CAC:
 
 ---
 
-## 6. Prepago con portabilidad: recarga y activación
+## 6. Porta Prepago: recarga y activación
 
-La SIM se entrega en un CAC y **la recarga se hace en ese momento, al recoger el chip**: es lo que activa la línea.
+La oferta de recargas es la misma para Porta Prepago con eSIM y con SIM física (CAC). En CAC, la SIM se entrega en un centro de atención y **la recarga se hace en ese momento, al recoger el chip**: es lo que activa la línea.
 
 - **Cuándo recargar:** al recoger la SIM en el CAC. No antes ni después.
 - **Recarga mínima:** **$60**.
 - **Costo del cambio:** no tiene costo ni pago inicial. Solo se paga la recarga que activa la línea (FAQ `prp3`).
+- **Primera recarga:** no es gratis; se paga normal (FAQ `prp6`).
 - Si el cliente pregunta por la recarga, responder **solo lo que preguntó**: si pregunta cuándo, decir que al recoger la SIM; si pregunta el mínimo, decir $60. No adelantar montos ni condiciones que no preguntó.
 - **No hay mensaje canónico nuevo** en el flujo: la info vive en la FAQ (`prp1` y `prp2`) para que la IA la use solo cuando el cliente pregunte.
 - Ojo al responder: las respuestas de portabilidad pospago que dicen "sin pago inicial" se refieren al trámite/SIM, no a la recarga prepago.
@@ -557,9 +642,9 @@ La SIM se entrega en un CAC y **la recarga se hace en ese momento, al recoger el
 
 ---
 
-## 7. Prepago línea nueva eSIM
+## 7. Nueva Prepago eSIM
 
-Es una oferta **distinta** de la prepago con portabilidad: **solo eSIM y solo línea nueva**.
+Es una oferta **distinta** de Porta Prepago: **solo eSIM y solo línea nueva**.
 
 - No hay plan mensual: es una oferta de **recargas**.
 - **No se piden datos de facturación**: en el paso `c_facturacion` solo se muestra el cierre.
@@ -607,6 +692,14 @@ La entrega es **para el día siguiente**. Si **hoy** es **sábado o domingo**, l
 - Si la entrega **no** es mañana (sábado o domingo): `el día lunes 30/11/2026`. **No** usar "mañana" en ese caso.
 
 **Si preguntan "¿me lo entregan mañana?":** responder con la fecha real. Si no es mañana, no decir "mañana". Por ejemplo, un **sábado** la fecha más cercana es el **lunes**; un **domingo**, el **martes**. FAQ `fq3`.
+
+**Si preguntan si pueden recoger hoy o mañana y no se puede** (por ejemplo, hoy es sábado o domingo): responder que no es posible hoy ni mañana, dar la fecha más cercana real y preguntar qué día le acomoda. Acá **sí** va "Disculpe" porque es un pedido que no se puede cumplir (FAQ `fq10`):
+
+```text
+No disculpe, no podemos asignarle el retiro de su SIM para hoy ni mañana. La fecha más cercana que podemos asignarle es a partir del lunes 21/12/2026. Si no puedes ese día, dime qué día te acomoda.
+```
+
+El ejemplo corresponde al sábado 19/12/2026; la fecha se toma siempre de `fechaEntrega.ts`.
 
 **Si el cliente no puede el día asignado:** se ofrece un día posterior y se le pregunta qué día le acomoda. No se ofrece envío a domicilio ni se da la venta por perdida. La fecha se calcula con el mismo formato `día de la semana dd/mm/aaaa` (el mensaje canónico es `MENSAJE_CAC_OTRO_DIA` en `flujo.ts`).
 
@@ -669,7 +762,7 @@ Se mantiene la lista del SPEC §6:
 7. **Datos personales:** se enmascaran antes del LLM salvo que el ajuste esté activo.
 8. **Precios y condiciones:** se citan literales del plan o de la oferta. La IA no los reescribe.
 9. **Portabilidad vs línea nueva:** el párrafo de baja automática y el pedido de DN/NIP son exclusivos de portabilidad.
-10. **Prepago:** no se pide dirección de facturación; en portabilidad no se ofrece eSIM. En prepago portabilidad la recarga se hace al recoger la SIM (mínimo $60) y es lo que activa la línea.
+10. **Prepago:** no se pide dirección de facturación. En **Porta Prepago** se intenta primero eSIM, tratándolo igual que porta pospago: no se aclara el envío al inicio (el campo Producto queda como `porta prepago`) y, si el cliente no acepta o el equipo no es compatible, sigue SIM física en CAC pidiendo el CP en ese paso. Con la entrega confirmada, el campo Producto se aclara a `porta prepago eSIM` o `porta prepago CAC`. En CAC la recarga se hace al recoger la SIM (mínimo $60) y es lo que activa la línea. **Forms:** cuando la entrega confirmada es eSIM, se carga como Portabilidad Prepago con forma de envío Esim.
 11. **eSIM solo Gmail o iCloud:** si la entrega es eSIM, el correo debe ser `@gmail.com` o `@icloud.com`. Si no lo es, el panel muestra una alerta y un botón para insertar el mensaje que pide otro correo. Texto literal:
 
 ```text
@@ -683,11 +776,15 @@ Disculpe, el sistema solo nos permite el envio de la eSIM a correos Gmail o Iclo
 16. **Origen de los datos:** pueden venir en mensajes o en comentarios de Respond.io. El bloque de CURP (`CURP:`, `Nombre(s):`, apellidos…) se parsea con `curpBloque.ts` y de ahí sale el **nombre del titular**, la **nacionalidad** y la **fecha de nacimiento**. Si el bloque viene completo, se confirma solo y dispara los avisos de extranjero o menor de edad; un bloque nuevo con otra CURP se ofrece como reemplazo y no se aplica sin confirmación. Los comentarios se leen con `[data-pw="comment-bubble"]`, se convierten sus `<br>` a saltos de línea y se suman a las detecciones; no se envían al LLM. Mapa del DOM en `docs/respondio-dom.md`.
 17. **Volver a Movistar:** si el cliente era Movistar y se cambió a otra compañía, debe esperar **30 días** desde el cambio para volver a portarse. Si dice que era Movistar pero se cambió, preguntar **hace cuánto tiempo** realizó el cambio; si fue hace menos de 30 días, avisar que debe esperar a cumplir el plazo.
 18. **eSIM y EID:** la captura de `*#06#` debe mostrar el **código EID**. El IMEI 1/IMEI 2 por sí solo no confirma compatibilidad. Si no se ve el EID, pedir que deslice el cuadro hacia abajo y no declarar el equipo incompatible hasta confirmarlo.
-19. **Tono directo:** no empezar con "Disculpe" si no hay un error. Usar las palabras del cliente ("chip" en vez de "SIM", "recoger" en vez de "retirar", "número" en vez de "DN", "recargas" en vez de "prepago"). Responder solo lo preguntado y no agregar advertencias que el cliente no pidió.
+19. **Tono directo:** no empezar con "Disculpe" si no hay un error. Sí usar "Disculpe" cuando el cliente pide algo que no podemos cumplir (ej. recoger la SIM hoy o mañana fuera de la fecha). Usar las palabras del cliente ("chip" en vez de "SIM", "recoger" en vez de "retirar", "número" en vez de "DN", "recargas" en vez de "prepago"). Responder solo lo preguntado y no agregar advertencias que el cliente no pidió.
 20. **Precios:** si preguntan solo el costo, responder en una frase simple con el nombre del plan y los precios ("El Plan X cuesta $… el primer mes, luego $… al mes"). No pegar el bloque completo del plan ni sus emojis decorativos.
 21. **Promociones exclusivas del canal:** si el cliente duda o quiere ir a la sucursal, recordar que las promociones son solo por este canal. En sucursal u otro medio pierde las promociones y paga la fianza ($220) y el costo de la SIM. Nosotros gestionamos el proceso y asignamos el retiro o la eSIM.
 22. **Sin envío a domicilio:** nunca se ofrece ni se menciona el envío a domicilio (tampoco "te la mandamos a tu casa"). La SIM se recoge en el CAC o se activa por eSIM. Si el cliente no puede el día asignado, se corre la fecha y se pregunta qué día le acomoda o si prefiere uno posterior. Las FAQ `ccd` y `dd9` (domicilio y sin cobertura) quedan **inactivas** y la IA no las usa.
 23. **Hotspot:** todos los planes pospago y todas las promociones de recargas incluyen hotspot, sin costo adicional (FAQ `hsp1`).
+24. **Plazos y cancelación:** ningún plan tiene plazo forzoso; se puede cancelar cuando el cliente quiera. Recomendar mantener el plan al menos 3 meses para disfrutar todos los beneficios (FAQ `plazo1`).
+25. **Para qué la CURP:** se solicita para validar la identidad, comprobar que los datos estén a nombre del titular y realizar el trámite de forma segura (FAQ `curp1`).
+26. **GB no acumulables (solo pospago):** en los planes pospago los GB no se acumulan para el siguiente mes; se reinician mes a mes (FAQ `acum1`). La regla no aplica a prepago.
+27. **PRO 13 y redes sociales:** incluye WhatsApp, Instagram y Facebook ilimitados permanentemente (FAQ `pro13redes`).
 
 ### Follows de seguimiento
 
@@ -713,7 +810,7 @@ Si el último mensaje del hilo es del agente y pasan **5 minutos sin respuesta**
 Para que el asistente no improvise el flujo:
 
 - El prompt del sistema recibe, por cada paso: `id`, título, qué pedir, **mensaje canónico** y tipificación. `FLUJO_TEXTO` ya incluye todas las variantes de mensaje con su condición.
-- El estado incluye `producto` (`pospago` | `prepago_porta` | `prepago_nueva_esim`) además de `rama` (`portabilidad` | `linea_nueva`).
+- El estado incluye `producto` (`pospago` | `prepago_porta` | `prepago_nueva_esim`) además de `rama` (`portabilidad` | `linea_nueva`) y `modalidad` (`esim` | `cac`). En **Porta Prepago** la modalidad arranca sin definir y se confirma en el flujo (primero eSIM, luego CAC si no acepta o no es compatible); la etiqueta del campo Producto la refleja recién cuando está confirmada.
 - La tarjeta del panel usa `mensajesParaEstado` para mostrar solo el mensaje que corresponde al producto, la rama y la entrega.
 - La IA no debe "redactar de nuevo" los mensajes de flujo; el panel los inserta desde la plantilla. La IA entra cuando el cliente pregunta algo fuera del guion (FAQ) o cuando hay que reformular por una objeción.
 - Las FAQ siguen siendo el lugar para dudas sueltas: requisitos, tiempos, costos, recargas, etc.
@@ -736,6 +833,7 @@ Para que el asistente no improvise el flujo:
 | **FVC** | **Fecha de entrega de la SIM** (la misma que se calcula y se pone en el mensaje de CAC). |
 | **CACs** | Se obtienen desde una **página** ingresando el CP. Implementado: botón **"Consultar CP"** (abre la tienda, escribe el CP simulando teclado y presiona Buscar). El CP **no se confirma ni se guarda**: al consultar, el flujo pasa solo al paso CAC. El panel muestra la cantidad encontrada y un solo botón **"Copiar lista de CACs"** que copia nombre y dirección de todos, listos para pegar en el chat. |
 | **Sin envío a domicilio (28/11/2026)** | Nunca se ofrece ni se menciona el envío a domicilio: la SIM se recoge en el CAC o se activa por eSIM. Se oferta el día siguiente; si el cliente no puede, se ofrece un día posterior y se le pregunta qué día le acomoda. Se retiraron los pasos `n_pide_domicilio`, `n_ofrece_domicilio` y `n_sin_cobertura`, y las FAQ `ccd`/`dd9` quedan inactivas. |
+| **Porta Prepago eSIM (19/12/2026)** | Se ofrece **Porta Prepago eSIM** con la misma oferta de recargas que con SIM física. El flujo busca la entrega como pospago: no aclara el envío al inicio, intenta eSIM primero y, si el cliente no acepta o el equipo no es compatible, sigue SIM física en CAC. El campo Producto queda `porta prepago` hasta confirmar la entrega y ahí pasa a `porta prepago eSIM` o `porta prepago CAC`. En **forms**, cuando se confirma eSIM, se carga como **Portabilidad Prepago** y forma de envío **Esim**. |
 
 ### Pendientes
 
@@ -796,6 +894,15 @@ Están en **[`docs/pendientes.md`](pendientes.md)**: recargas vigentes, página 
 - **2026-12-05 (hotspot):** FAQ `hsp1`: todos los planes pospago y todas las promociones de recargas incluyen hotspot sin costo adicional.
 - **2026-12-05 (PRO 13 post 12 meses):** después de los 12 meses, 13 GB mensuales con WhatsApp, Instagram y Facebook ilimitados permanentemente. FAQ `pro13post` y texto del plan actualizado.
 - **2026-12-09 (PUJ):** FAQ `puj1`: PUJ = Política de Uso Justo; 60 GB/mes, 12 Mbps de bajada / 50 Mbps de subida, luego 1 Mbps sin cargos extra. Texto del plan PRO 13 actualizado.
+- **2026-12-16 (dirección de facturación):** si el cliente no puede dar su dirección (ej. ejido, sin calle), pedir la dirección que aparece en su INE (FAQ `dir1`).
+- **2026-12-16 (primera recarga):** FAQ `prp6`: la primera recarga no es gratis.
+- **2026-12-17 (plazos):** FAQ `plazo1`: los planes no tienen plazo forzoso; se pueden cancelar cuando el cliente quiera, pero se recomienda mantenerlos al menos 3 meses para disfrutar todos los beneficios.
+- **2026-12-17 (PRO 13):** se dice "datos ilimitados por 12 meses", no "bono ilimitado"; después, 13 GB mensuales. FAQ `pro13post` y texto del plan actualizados.
+- **2026-12-19 (EID directo en la captura):** al pedir la captura de eSIM se pregunta directamente por el código EID ("¿cuenta con un codigo EID? Y si es asi, ¿podria brindarme una captura del codigo? Puede deslizar el cuadro hacia abajo…"). Mensaje `MENSAJE_ESIM_EID`, regla `esim-eid`, FAQ `eid1`/`eid2` y prompt actualizados.
+- **2026-12-17 (CURP):** FAQ `curp1`: para qué se pide la CURP (validar identidad, comprobar que los datos estén a nombre del titular y trámite seguro).
+- **2026-12-18 (GB acumulables):** FAQ `acum1`: en los planes pospago los GB no son acumulables para el siguiente mes; se reinician mes a mes. No aplica a prepago.
+- **2026-12-18 (PRO 13 guardado):** si el PRO 13 en `chrome.storage` todavía dice "Bono ilimitado", se migra al texto vigente solo si no fue editado. FAQ `pro13redes`: WhatsApp, Instagram y Facebook ilimitados permanentemente.
+- **2026-12-19 (retiro hoy/mañana):** si no se puede recoger hoy ni mañana, responder que no es posible, dar la fecha más cercana real y preguntar qué día le acomoda. Con "Disculpe" porque es un pedido que no se puede cumplir. FAQ `fq10` y prompt actualizados.
 - **2026-11-25 (fase 1 y datos detectados):** la fase 1 manda (DN → línea activa → NIP) aunque el producto se confirme después; `Datos de línea` solo copia y ofrece el botón del siguiente dato; `Plan de interés` no lista recargas; las detecciones confirmadas se ocultan y los datos nuevos se ofrecen como reemplazo; el bloque de CURP se confirma solo y dispara los avisos de extranjero/menor.
 - **2026-11-25 (NIP):** se detecta el NIP etiquetado de 4 dígitos aunque no estemos en `p_nip`, por ejemplo **“NIP ES 9357 VIGENTE AL 30-11-26”**, y se muestra su vigencia.
 - **2026-11-25 (ficha al cambiar de chat):** los datos confirmados se mantienen en una caché en memoria mientras el panel esté abierto. En disco siguen guardándose solo si el ajuste **Guardar datos sensibles** está activo; el NIP nunca se retiene entre chats.
@@ -810,3 +917,6 @@ Están en **[`docs/pendientes.md`](pendientes.md)**: recargas vigentes, página 
 - **2026-12-07 (follows):** si pasan 5 minutos sin respuesta del cliente, la ficha muestra **Enviar Follow** al lado de **Copiar datos de línea**. Copia al portapapeles un follow que no se haya mandado antes: hasta 3 si el cliente ya brindó un dato y 1 si no brindó nada. Los sigue ofreciendo cada 5 minutos hasta el máximo. Orden: genéricos de planes; específicos para 11/16, 13 y 20/30; lista de recargas para prepago. El beneficio de la app (10 GB x 3 meses) es un solo follow compartido. Implementado en `src/lib/follows.ts` con tests.
 - **2026-12-07 (Datos CAC):** en los pasos de CAC, debajo del flujo, el panel tiene un formateador de **Datos del CAC**: se pega el CAC con su dirección y, si hace falta, la fecha; el botón copia el bloque `CAC / CP / FVC` en tres líneas. Sin fecha se usa la FVC por defecto (día siguiente; +2 si hoy es sábado o domingo) y se saltan los feriados de `DIAS_SIN_FVC`. Implementado en `src/lib/cacBloque.ts` con tests.
 - **2026-12-08 (PRO 10 ANUAL):** se agregó el plan **PRO 10 ANUAL** al seed (`pro-10-anual`): 20 GB x 12 meses, apps, llamadas y hotspot por $1,990 de pago único. Es **solo para línea nueva** (`soloLineaNueva`): el prompt avisa que no se ofrezca en portabilidad y el panel lo marca como "Solo línea nueva". Se detecta con solo decir **"Pro 10"**.
+- **2026-12-16 (mensajes de registro y gestión):** se actualizaron los textos literales de `c_facturacion`: Registro eSIM con el mensaje de vinculación de la línea (`MENSAJE_REGISTRO_ESIM`), Gestión de portabilidad eSIM con el aviso de 24 a 48 horas y la advertencia de no escanear antes del cambio (`MENSAJE_GESTION_PORTA_ESIM`), Gestión de línea nueva eSIM pospago con el canal de atención eSIM (`MENSAJE_GESTION_NUEVA_ESIM`) y su variante de **prepago eSIM sin cargo por apertura** (`MENSAJE_GESTION_PREPAGO_ESIM`). A un **extranjero** no se le inserta ni Registro ni Gestión. **Registro CAC** también usa texto literal (antes `/pre y pos`); ya no queda ningún comando de Respond.io en los mensajes del flujo.
+- **2026-12-18 (link de registro):** el enlace de registro de línea en `MENSAJE_REGISTRO_ESIM` y `MENSAJE_REGISTRO_CAC` cambió de `https://www.movistar.com.mx/vinculatulinea/` a `https://movistar.registrotelefonico.com/registro`.
+- **2026-12-19 (Porta Prepago eSIM):** se puede ofrecer **Porta Prepago eSIM** con la misma oferta de recargas que con SIM física. El flujo es como porta pospago: arranca sin aclarar el envío, intenta eSIM primero y, si el cliente no acepta o el equipo no es compatible, sigue SIM física en CAC. El campo Producto queda `porta prepago` hasta que se confirma la entrega y ahí se aclara a `porta prepago eSIM` o `porta prepago CAC`; `nueva prepago eSIM` sigue siendo la oferta de línea nueva. Los perfiles viejos con productos intermedios `prepago_porta_esim`/`prepago_porta_cac` se migran a `prepago_porta` + modalidad. En **forms**, cuando se confirma eSIM, se carga como **Portabilidad Prepago** y forma de envío **Esim**.

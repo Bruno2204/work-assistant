@@ -149,8 +149,20 @@ describe('deteccionesVisibles', () => {
     expect(visibles.map((item) => item.tipo)).toEqual(['cp']);
   });
 
-  it('en prepago con portabilidad muestra el código postal (va a CAC)', () => {
+  it('en Porta Prepago eSIM tampoco muestra el código postal hasta ir a CAC', () => {
     const visibles = deteccionesVisibles(
+      [deteccion('cp', '25140')],
+      {},
+      'prepago_porta',
+      'portabilidad',
+      'esim',
+    );
+
+    expect(visibles).toEqual([]);
+  });
+
+  it('en Porta Prepago CAC sin modalidad el CP no se muestra; con CAC sí', () => {
+    const sinEntrega = deteccionesVisibles(
       [deteccion('cp', '25140')],
       {},
       'prepago_porta',
@@ -158,6 +170,16 @@ describe('deteccionesVisibles', () => {
       null,
     );
 
-    expect(visibles.map((item) => item.tipo)).toEqual(['cp']);
+    expect(sinEntrega).toEqual([]);
+
+    const conCac = deteccionesVisibles(
+      [deteccion('cp', '25140')],
+      {},
+      'prepago_porta',
+      'portabilidad',
+      'cac',
+    );
+
+    expect(conCac.map((item) => item.tipo)).toEqual(['cp']);
   });
 });

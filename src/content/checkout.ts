@@ -121,8 +121,7 @@ async function elegirFechaEnCalendario(doc: Document, fecha: string): Promise<bo
 
 /**
  * Rellena el paso "Datos personales" del checkout con datos de prueba
- * aleatorios. Nunca presiona Continuar ni acepta el aviso de privacidad: eso lo
- * revisa y decide el agente.
+ * aleatorios. Marca el aviso de privacidad, pero nunca presiona Continuar.
  */
 export async function rellenarCheckout(
   doc: Document,
@@ -286,11 +285,20 @@ export async function rellenarCheckout(
   // (nombre + fecha + sexo + estado). Acá no se escribe ni se compara ninguna
   // CURP: el formulario no la pide.
 
+  // El aviso de privacidad es el único checkbox que se marca; el de marketing
+  // (acceptAdsPosPago) no se toca. Se usa `click()` para que la página reciba
+  // input/change como si lo marcara el agente.
   const privacidad = doc.querySelector<HTMLInputElement>(
     SELECTORES_CHECKOUT.aceptaPrivacidad,
   );
-  if (!privacidad?.checked) {
-    avisos.push('Falta aceptar el aviso de privacidad para habilitar Continuar.');
+  if (!privacidad) {
+    avisos.push('No encontré el aviso de privacidad en la página; marcalo a mano.');
+  } else if (privacidad.disabled) {
+    avisos.push('El aviso de privacidad está deshabilitado; marcalo a mano.');
+  } else {
+    if (!privacidad.checked) privacidad.click();
+    if (privacidad.checked) rellenados.push('aviso de privacidad');
+    else avisos.push('No pude marcar el aviso de privacidad; marcalo a mano.');
   }
 
   paso?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -317,6 +325,9 @@ function estilos(elemento: HTMLElement, valores: Record<string, string>) {
  * Botón "Rellenar datos" dentro del checkout. Solo se monta cuando el content
  * script corre en esa URL (ver `entrypoints/checkout.content.ts`), así que en
  * cualquier otra página de la tienda no aparece.
+ *
+ * Un clic completa el formulario y nada más: no abre carteles ni confirmaciones.
+ * Si no se puede rellenar, el texto del botón lo indica por un momento.
  */
 export function montarBotonCheckout(doc: Document): () => void {
   if (doc.getElementById(ID_BOTON)) return () => {};
@@ -325,75 +336,14 @@ export function montarBotonCheckout(doc: Document): () => void {
   host.id = ID_BOTON;
   estilos(host, {
     all: 'initial',
+    display: 'block',
     position: 'fixed',
     right: '20px',
     bottom: '20px',
     zIndex: '2147483646',
-    maxWidth: '360px',
   });
 
   const raiz = host.attachShadow({ mode: 'open' });
-
-  const contenedor = doc.createElement('div');
-  estilos(contenedor, {
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'flex-end',
-    gap: '8px',
-    fontFamily: '"Roboto", "Helvetica Neue", Helvetica, Arial, sans-serif',
-    fontSize: '14px',
-    lineHeight: '1.4',
-  });
-
-  const aviso = doc.createElement('div');
-  aviso.setAttribute('role', 'status');
-  aviso.setAttribute('aria-live', 'polite');
-  estilos(aviso, {
-    display: 'none',
-    maxWidth: '340px',
-    maxHeight: '60vh',
-    overflowY: 'auto',
-    background: '#ffffff',
-    color: '#313235',
-    border: '1px solid #d3d4d3',
-    borderRadius: '10px',
-    padding: '12px 14px',
-    boxShadow: '0 6px 24px rgba(0, 0, 0, 0.18)',
-    fontSize: '13px',
-  });
-
-  const cabecera = doc.createElement('div');
-  estilos(cabecera, {
-    display: 'flex',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: '10px',
-    marginBottom: '6px',
-  });
-
-  const titulo = doc.createElement('div');
-  estilos(titulo, { fontWeight: '700', fontSize: '13px' });
-
-  const cerrar = doc.createElement('button');
-  cerrar.type = 'button';
-  cerrar.textContent = '✕';
-  cerrar.setAttribute('aria-label', 'Cerrar aviso');
-  estilos(cerrar, {
-    all: 'unset',
-    cursor: 'pointer',
-    color: '#86888c',
-    fontSize: '14px',
-    lineHeight: '1',
-    padding: '0 2px',
-  });
-  cerrar.addEventListener('click', () => {
-    aviso.style.display = 'none';
-  });
-
-  const detalle = doc.createElement('div');
-
-  cabecera.append(titulo, cerrar);
-  aviso.append(cabecera, detalle);
 
   const boton = doc.createElement('button');
   boton.type = 'button';
@@ -431,75 +381,50 @@ export function montarBotonCheckout(doc: Document): () => void {
     boton.style.outline = 'none';
   });
 
-  contenedor.append(aviso, boton);
-  raiz.append(contenedor);
+  raiz.append(boton);
   doc.body.append(host);
 
   let ocupado = false;
+  let temporizador: number | undefined;
 
-  type Tono = 'ok' | 'aviso' | 'error';
-  const COLORES: Record<Tono, string> = {
-    ok: '#0b7a35',
-    aviso: '#8a6400',
-    error: '#b22634',
-  };
+  function textoNormal() {
+    boton.textContent = 'Rellenar datos';
+  }
 
-  function mostrar(tituloTexto: string, lineas: string[], tono: Tono) {
-    titulo.textContent = tituloTexto;
-    titulo.style.color = COLORES[tono];
-
-    detalle.textContent = '';
-    for (const linea of lineas) {
-      const parrafo = doc.createElement('p');
-      parrafo.textContent = linea;
-      estilos(parrafo, { margin: '0 0 4px' });
-      detalle.append(parrafo);
-    }
-
-    aviso.style.display = 'block';
+  function avisarFallo() {
+    boton.textContent = 'No se pudo rellenar';
+    temporizador = window.setTimeout(() => {
+      temporizador = undefined;
+      if (!ocupado) textoNormal();
+    }, 2500);
   }
 
   async function alHacerClic() {
     if (ocupado) return;
+
+    if (temporizador !== undefined) {
+      window.clearTimeout(temporizador);
+      temporizador = undefined;
+    }
 
     ocupado = true;
     boton.disabled = true;
     boton.style.opacity = '0.75';
     boton.style.cursor = 'progress';
     boton.textContent = 'Rellenando…';
-    aviso.style.display = 'none';
 
     try {
-      const datos = datosCheckoutDePrueba();
-      const resultado = await rellenarCheckout(doc, datos);
-
-      if (!resultado.ok) {
-        mostrar('No se pudo rellenar', [resultado.motivo], 'error');
-        return;
-      }
-
-      const lineas = [
-        `Nombre: ${[datos.nombre, datos.apellidoPaterno, datos.apellidoMaterno]
-          .filter(Boolean)
-          .join(' ')}.`,
-        `Se completó: ${resultado.rellenados.join(', ')}.`,
-        'Datos de prueba aleatorios: no son de un cliente real.',
-        ...resultado.avisos,
-      ];
-
-      mostrar('Datos de prueba rellenados', lineas, 'aviso');
+      const resultado = await rellenarCheckout(doc, datosCheckoutDePrueba());
+      if (resultado.ok) textoNormal();
+      else avisarFallo();
     } catch {
-      mostrar(
-        'No se pudo rellenar',
-        ['La página no respondió como se esperaba. Recargala e intentá de nuevo.'],
-        'error',
-      );
+      avisarFallo();
     } finally {
       ocupado = false;
       boton.disabled = false;
       boton.style.opacity = '1';
       boton.style.cursor = 'pointer';
-      boton.textContent = 'Rellenar datos';
+      if (boton.textContent === 'Rellenando…') textoNormal();
     }
   }
 
@@ -508,6 +433,7 @@ export function montarBotonCheckout(doc: Document): () => void {
   });
 
   return () => {
+    if (temporizador !== undefined) window.clearTimeout(temporizador);
     host.remove();
   };
 }

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { NOMBRES_PRODUCTO, type Producto } from '@/lib/flujo';
+import { NOMBRES_OFERTA, type TipoOferta } from '@/lib/flujo';
 import type { Plan } from '@/lib/types';
 
 type Props = {
@@ -63,11 +63,11 @@ export function EditorPlan({ plan, esNuevo, onGuardar, onCancelar }: Props) {
         <select
           id="plan-tipo"
           value={borrador.tipo ?? 'pospago'}
-          onChange={(evento) => cambiar('tipo', evento.target.value as Producto)}
+          onChange={(evento) => cambiar('tipo', evento.target.value as TipoOferta)}
         >
-          {(Object.keys(NOMBRES_PRODUCTO) as Producto[]).map((producto) => (
-            <option key={producto} value={producto}>
-              {NOMBRES_PRODUCTO[producto]}
+          {(Object.keys(NOMBRES_OFERTA) as TipoOferta[]).map((oferta) => (
+            <option key={oferta} value={oferta}>
+              {NOMBRES_OFERTA[oferta]}
             </option>
           ))}
         </select>

@@ -3,6 +3,7 @@ import { siguienteDiaEntrega } from './fechaEntrega';
 import {
   FLUJO_TEXTO,
   GRUPOS_FLUJO,
+  ofertasParaProducto,
   MENSAJE_CAC_ENTREGA,
   MENSAJE_CIERRE,
   MENSAJE_CIERRE_LINEA_NUEVA,
@@ -10,7 +11,12 @@ import {
   MENSAJE_CIERRE_PREPAGO_ESIM,
   MENSAJE_DATOS_PERSONALES,
   MENSAJE_DATOS_PERSONALES_LINEA_NUEVA,
-  MENSAJE_DATOS_PERSONALES_PREPAGO,
+  MENSAJE_GESTION_NUEVA_ESIM,
+  MENSAJE_GESTION_PORTA_ESIM,
+  MENSAJE_GESTION_PORTA_PREPAGO_ESIM,
+  MENSAJE_GESTION_PREPAGO_ESIM,
+  MENSAJE_REGISTRO_CAC,
+  MENSAJE_REGISTRO_ESIM,
   mensajeCierre,
   mensajesDePaso,
   mensajesParaEstado,
@@ -20,6 +26,7 @@ import {
   type EstadoMensajes,
 } from './flujo';
 import { esTipificacion, TIPIFICACIONES } from './tipificaciones';
+import { crearPlanesIniciales } from './planesSeed';
 
 function estadoMensajes(
   pasoId: string,
@@ -151,7 +158,7 @@ describe('flujo (docs/flujo-venta.md)', () => {
     expect(mensaje?.texto).not.toContain('se le da de baja');
   });
 
-  it('en prepago portabilidad el paso CAC no anuncia incompatibilidad', () => {
+  it('en Porta Prepago eSIM, al ir a SIM física por incompatibilidad, ofrece SIM física y CP', () => {
     const mensajes = mensajesParaEstado(
       estadoMensajes('n_cac_entrega', {
         branch: 'portabilidad',
@@ -160,11 +167,25 @@ describe('flujo (docs/flujo-venta.md)', () => {
       }),
     );
 
-    expect(mensajes).toHaveLength(3);
-    expect(mensajes[0]?.texto).toContain('comparte su codigo postal');
-    expect(mensajes[0]?.texto).not.toContain('no contamos con compatibilidad');
-    expect(mensajes[1]?.texto).toContain('en cuál centro de atención');
-    expect(mensajes[2]?.texto).toContain('qué día le acomoda');
+    expect(mensajes).toHaveLength(4);
+    expect(mensajes[0]?.texto).toContain('no contamos con compatibilidad con eSIM');
+    expect(mensajes[1]?.texto).toContain('comparte su codigo postal');
+  });
+
+  it('en Porta Prepago el paso CAC ofrece SIM física y pide CP como pospago', () => {
+    const mensajes = mensajesParaEstado(
+      estadoMensajes('n_cac_entrega', {
+        branch: 'portabilidad',
+        producto: 'prepago_porta',
+        modalidad: 'cac',
+      }),
+    );
+
+    expect(mensajes).toHaveLength(4);
+    expect(mensajes[0]?.texto).toContain('no contamos con compatibilidad con eSIM');
+    expect(mensajes[1]?.texto).toContain('comparte su codigo postal');
+    expect(mensajes[2]?.texto).toContain('en cuál centro de atención');
+    expect(mensajes[3]?.texto).toContain('qué día le acomoda');
   });
 
   it('el paso de línea no activa ofrece una línea nueva', () => {
@@ -211,7 +232,8 @@ describe('flujo (docs/flujo-venta.md)', () => {
       'Registro',
       'Gestión',
     ]);
-    expect(mensajes[2]?.texto).toBe('/pre y pos');
+    expect(mensajes[2]?.texto).toBe(MENSAJE_REGISTRO_CAC);
+    expect(mensajes[2]?.texto).toContain('vincular tu línea móvil');
     expect(mensajes[3]?.texto).toContain('¡Tu gestión está en proceso!');
     expect(mensajes[3]?.texto).toContain('$160');
   });
@@ -234,8 +256,12 @@ describe('flujo (docs/flujo-venta.md)', () => {
       'Gestión',
     ]);
     expect(mensajes[0]?.texto).toContain('tu equipo es compatible con eSIM');
-    expect(mensajes[3]?.texto).toBe('/m mx');
-    expect(mensajes[4]?.texto).toBe('/porta esim');
+    expect(mensajes[3]?.texto).toBe(MENSAJE_REGISTRO_ESIM);
+    expect(mensajes[3]?.texto).toContain('vincular tu línea móvil');
+    expect(mensajes[4]?.texto).toBe(MENSAJE_GESTION_PORTA_ESIM);
+    expect(mensajes[4]?.texto).toContain('24 a 48 horas');
+    expect(mensajes[4]?.texto).toContain('No escanear el QR');
+    expect(mensajes[4]?.texto).toContain('$160');
   });
 
   it('línea nueva eSIM usa la gestión de línea nueva', () => {
@@ -246,7 +272,11 @@ describe('flujo (docs/flujo-venta.md)', () => {
         modalidad: 'esim',
       }),
     );
-    expect(pospago.at(-1)?.texto).toBe('/m l');
+    expect(pospago.at(-1)?.texto).toBe(MENSAJE_GESTION_NUEVA_ESIM);
+    expect(pospago.at(-1)?.texto).toContain('$160');
+    expect(pospago.at(-1)?.texto).toContain(
+      'https://wa.me/message/T674ZWMYIATPK1',
+    );
 
     const prepago = mensajesParaEstado(
       estadoMensajes('c_facturacion', {
@@ -261,12 +291,18 @@ describe('flujo (docs/flujo-venta.md)', () => {
       'Registro',
       'Gestión',
     ]);
-    expect(prepago[2]?.texto).toBe('/m mx');
-    expect(prepago[3]?.texto).toBe('/m l');
+    expect(prepago[2]?.texto).toBe(MENSAJE_REGISTRO_ESIM);
+    expect(prepago[3]?.texto).toBe(MENSAJE_GESTION_PREPAGO_ESIM);
+    expect(prepago[3]?.texto).toContain('¡Tu gestión está en proceso!');
+    expect(prepago[3]?.texto).toContain(
+      'https://wa.me/message/T674ZWMYIATPK1',
+    );
+    expect(prepago[3]?.texto).not.toContain('$160');
+    expect(prepago[3]?.texto).not.toContain('cargo único por apertura');
   });
 
-  it('a un extranjero no se le copia el registro', () => {
-    const mensajes = mensajesParaEstado(
+  it('a un extranjero no se le copia registro ni gestión', () => {
+    const cac = mensajesParaEstado(
       estadoMensajes('c_facturacion', {
         branch: 'portabilidad',
         producto: 'pospago',
@@ -275,13 +311,86 @@ describe('flujo (docs/flujo-venta.md)', () => {
       }),
     );
 
-    expect(mensajes.some((mensaje) => mensaje.etiqueta === 'Registro')).toBe(
+    expect(cac.map((mensaje) => mensaje.etiqueta)).toEqual([
+      'Datos de facturación',
+      'Mensaje de cierre',
+    ]);
+    expect(cac.some((mensaje) => mensaje.etiqueta === 'Registro')).toBe(false);
+    expect(cac.some((mensaje) => mensaje.etiqueta === 'Gestión')).toBe(false);
+    expect(cac.some((mensaje) => mensaje.texto === MENSAJE_REGISTRO_CAC)).toBe(false);
+    expect(cac.some((mensaje) => mensaje.texto.includes('¡Tu gestión está en proceso!'))).toBe(
       false,
     );
-    expect(mensajes.some((mensaje) => mensaje.texto === '/pre y pos')).toBe(false);
+
+    const esim = mensajesParaEstado(
+      estadoMensajes('c_facturacion', {
+        branch: 'linea_nueva',
+        producto: 'pospago',
+        modalidad: 'esim',
+        captured: { nacionalidad: 'ARGENTINA' },
+      }),
+    );
+
+    expect(esim.map((mensaje) => mensaje.etiqueta)).toEqual([
+      'Equipo compatible',
+      'Datos de facturación',
+      'Mensaje de cierre',
+    ]);
   });
 
-  it('en prepago portabilidad la gestión no incluye cargo por apertura', () => {
+  it('Porta Prepago eSIM y CAC reciben la misma oferta y Nueva Prepago solo la suya', () => {
+    const planes = crearPlanesIniciales('2026-12-19T00:00:00.000Z');
+    const portaEsim = ofertasParaProducto(planes, 'prepago_porta').map(
+      (plan) => plan.id,
+    );
+    const portaCac = ofertasParaProducto(planes, 'prepago_porta').map(
+      (plan) => plan.id,
+    );
+    const nueva = ofertasParaProducto(planes, 'prepago_nueva_esim').map(
+      (plan) => plan.id,
+    );
+
+    expect(portaEsim).toEqual(['recarga-100-porta', 'recarga-200-porta', 'recarga-100-esim']);
+    expect(portaCac).toEqual(portaEsim);
+    expect(nueva).toEqual(['recarga-100-esim']);
+  });
+
+  it('Porta Prepago eSIM pide los datos de portabilidad sin CP', () => {
+    const datos = mensajesParaEstado(
+      estadoMensajes('s_datos_personales', {
+        branch: 'portabilidad',
+        producto: 'prepago_porta',
+        modalidad: 'esim',
+      }),
+    );
+
+    expect(datos[0]?.texto).toBe(MENSAJE_DATOS_PERSONALES);
+    expect(datos[0]?.texto).not.toContain('Código Postal');
+  });
+
+  it('Porta Prepago eSIM agrega equipo compatible, registro y gestión sin cargo de apertura', () => {
+    const mensajes = mensajesParaEstado(
+      estadoMensajes('c_facturacion', {
+        branch: 'portabilidad',
+        producto: 'prepago_porta',
+        modalidad: 'esim',
+      }),
+    );
+
+    expect(mensajes.map((mensaje) => mensaje.etiqueta)).toEqual([
+      'Equipo compatible',
+      'Mensaje de cierre',
+      'Registro',
+      'Gestión',
+    ]);
+    expect(mensajes[0]?.texto).toContain('tu equipo es compatible con eSIM');
+    expect(mensajes[2]?.texto).toBe(MENSAJE_REGISTRO_ESIM);
+    expect(mensajes[3]?.texto).toBe(MENSAJE_GESTION_PORTA_PREPAGO_ESIM);
+    expect(mensajes[3]?.texto).toContain('24 a 48 horas');
+    expect(mensajes[3]?.texto).not.toContain('$160');
+  });
+
+  it('en Porta Prepago CAC la gestión no incluye cargo por apertura', () => {
     const mensajes = mensajesParaEstado(
       estadoMensajes('c_facturacion', {
         branch: 'portabilidad',
@@ -295,7 +404,7 @@ describe('flujo (docs/flujo-venta.md)', () => {
       'Registro',
       'Gestión',
     ]);
-    expect(mensajes[1]?.texto).toBe('/pre y pos');
+    expect(mensajes[1]?.texto).toBe(MENSAJE_REGISTRO_CAC);
 
     const gestion = mensajes[2]?.texto ?? '';
     expect(gestion).toContain('¡Tu gestión está en proceso!');
@@ -312,7 +421,7 @@ describe('flujo (docs/flujo-venta.md)', () => {
         producto: 'prepago_porta',
       }),
     );
-    expect(prepago[0]?.texto).toBe(MENSAJE_DATOS_PERSONALES_PREPAGO);
+    expect(prepago[0]?.texto).toBe(MENSAJE_DATOS_PERSONALES);
 
     const lineaNueva = mensajesParaEstado(
       estadoMensajes('s_datos_personales', {
@@ -349,6 +458,7 @@ describe('flujo (docs/flujo-venta.md)', () => {
       estadoMensajes('c_facturacion', {
         branch: 'portabilidad',
         producto: 'prepago_porta',
+        modalidad: 'cac',
         captured: { nombreTitular: 'juan pérez' },
       }),
       { nombreTitular: 'juan pérez' },
@@ -357,7 +467,7 @@ describe('flujo (docs/flujo-venta.md)', () => {
     expect(prepago).toHaveLength(3);
     expect(prepago[0]?.texto).toContain('a nombre de JUAN PÉREZ');
     expect(prepago[0]?.texto).not.toContain('CALLE');
-    expect(prepago[1]?.texto).toBe('/pre y pos');
+    expect(prepago[1]?.texto).toBe(MENSAJE_REGISTRO_CAC);
     expect(prepago[2]?.texto).toContain('¡Tu gestión está en proceso!');
   });
 

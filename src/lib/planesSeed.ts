@@ -49,7 +49,7 @@ export function crearPlanesIniciales(ahora: string = new Date().toISOString()): 
       activo: true,
       textoCliente: `📦 PLAN *PRO 13 ILIMITADO*
 
-📲 Bono ilimitado por 1 año! (PUJ: Política de Uso Justo, 60 GB) Despues de los 12 meses 13 GB.
+📲 Datos ilimitados por 12 meses (PUJ: Política de Uso Justo, 60 GB). Después de los 12 meses, 13 GB mensuales.
 📲 WhatsApp, Instagram y Facebook ilimitados permanentemente.
 📞 Llamadas y SMS ILIMITADOS
 💻 Hotspot incluido
@@ -82,11 +82,11 @@ export function crearPlanesIniciales(ahora: string = new Date().toISOString()): 
       activo: true,
       textoCliente: `Plan PRO 20 y disfruta de:
 
-✅ Meses 1 y 2: Gigas ILIMITADOS + YouTube Premium gratis.
+✅ Meses 1 y 2: Gigas ILIMITADOS + YouTube Premium gratis por 3 meses.
 ✅ Meses 3 al 6: 40 GB mensuales (Gigas Dobles).
 ✅ Mes 7 en adelante: 20 GB mensuales.
 
-Además incluye: WhatsApp, Instagram, Facebook, Spotify y llamadas ilimitadas + YouTube y TikTok ilimitados por 3 meses + Hotspot y Pasaporte Movistar.
+Además incluye: WhatsApp, Instagram, Facebook, Spotify, HBO Max, Disney+, ViX, Crunchyroll y llamadas ilimitadas + YouTube y TikTok ilimitados por 3 meses + Hotspot y Pasaporte Movistar.
 
 💰 Solo $155 al mes
 📅 Los primeros 2 meses, luego $309/mes`,
@@ -101,11 +101,11 @@ Además incluye: WhatsApp, Instagram, Facebook, Spotify y llamadas ilimitadas + 
       activo: true,
       textoCliente: `🎶 PLAN *PRO 30*
 
-✅ Meses 1 al 3: Gigas ILIMITADOS + YouTube Premium gratis por 2 meses.
+✅ Meses 1 al 3: Gigas ILIMITADOS + YouTube Premium gratis por 3 meses.
 ✅ Meses 4 al 12: 60 GB mensuales (Gigas Dobles).
 ✅ Mes 13 en adelante: 30 GB mensuales.
 
-Además incluye: WhatsApp, Instagram, Facebook, Spotify, YouTube, TikTok y llamadas ilimitadas + Hotspot y Pasaporte Movistar.
+Además incluye: WhatsApp, Instagram, Facebook, Spotify, YouTube, TikTok, HBO Max, Disney+, ViX, Crunchyroll y llamadas ilimitadas + Hotspot y Pasaporte Movistar.
 
 💰 Solo $185 al mes
 📅 Los primeros 2 meses, luego $369/mes`,
@@ -123,7 +123,7 @@ Además incluye: WhatsApp, Instagram, Facebook, Spotify, YouTube, TikTok y llama
 ♾️ TODO ILIMITADO
 📱 Apps, llamadas, mensajes... ¡sin límites!
 ✈️ Para uso en México, Estados Unidos, Canadá y Puerto Rico.
-▶️ Licencia de YouTube Premium x 2 meses
+▶️ Licencia de YouTube Premium x 3 meses
 🪪 Pasaporte Movistar
 💻 Hotspot incluido
 💰 Solo $300 al mes

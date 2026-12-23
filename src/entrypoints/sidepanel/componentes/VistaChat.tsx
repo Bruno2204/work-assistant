@@ -8,6 +8,7 @@ import {
   detectarDatos,
   detectarEnMensajes,
   modalidadConfirmadaDeTexto,
+  pasoConfirmadoDeTexto,
   type Deteccion,
 } from '@/lib/detecciones';
 import { enmascarar } from '@/lib/enmascarar';
@@ -18,6 +19,7 @@ import {
   MENSAJE_PASAPORTE,
   MENSAJE_TITULAR_ALTERNO,
   MENSAJE_TITULAR_DISTINTO,
+  esPrepagoPorta,
   esPasoDeCac,
   renderMensaje,
   tituloPaso,
@@ -39,6 +41,8 @@ import {
   corregirRamaPorDn,
   PASOS_FASE1,
   pasoPorDatosCapturados,
+  productoDeOferta,
+  productoPrepagoParaEstado,
   solicitudPortabilidadPendiente,
   sugerirPaso,
   tipificacionSugerida,
@@ -58,7 +62,7 @@ import {
 } from '@/lib/protocolo';
 import type { DatosCurpPagina, ResultadoCurp } from '@/lib/gobmx';
 import type { ResultadoInsercion } from '@/lib/respondio';
-import type { Plan } from '@/lib/types';
+import type { Plan, Producto } from '@/lib/types';
 import { AvisoRegla } from './AvisoRegla';
 import {
   CLAVE_POR_TIPO,
@@ -131,6 +135,7 @@ export function VistaChat({ onIrASeccion }: Props = {}) {
   const solicitudActual = useRef<string | null>(null);
   const curpAplicada = useRef<CurpConsultada | null>(null);
   const modalidadAplicada = useRef<string | null>(null);
+  const pasoSincronizado = useRef<string | null>(null);
 
   useEffect(() => {
     let activo = true;
@@ -249,6 +254,17 @@ export function VistaChat({ onIrASeccion }: Props = {}) {
     for (const mensaje of [...(estado?.mensajes ?? [])].reverse()) {
       const modalidad = modalidadConfirmadaDeTexto(mensaje.texto);
       if (modalidad) return { modalidad, mensajeId: mensaje.id };
+    }
+    return null;
+  }, [estado?.mensajes]);
+
+  // Detección del mensaje de datos de facturación: el paso pasa solo a
+  // Facturación y cierre cuando el agente lo envía.
+  const pasoConfirmado = useMemo(() => {
+    for (const mensaje of [...(estado?.mensajes ?? [])].reverse()) {
+      if (mensaje.direccion !== 'saliente') continue;
+      const paso = pasoConfirmadoDeTexto(mensaje.texto);
+      if (paso) return { paso, mensajeId: mensaje.id };
     }
     return null;
   }, [estado?.mensajes]);
@@ -445,6 +461,24 @@ export function VistaChat({ onIrASeccion }: Props = {}) {
       return sugerido ? { ...siguiente, stepId: sugerido } : siguiente;
     });
   }, [perfil, modalidadConfirmada]);
+
+  // El mensaje canónico de datos de facturación ya pide el cierre: el paso
+  // pasa solo a Facturación y cierre, sin esperar confirmación manual.
+  useEffect(() => {
+    if (!perfil || !pasoConfirmado) return;
+
+    const clave = `${perfil.contactId}:${pasoConfirmado.mensajeId}`;
+    if (pasoSincronizado.current === clave) return;
+    pasoSincronizado.current = clave;
+
+    if (perfil.state.stepId === pasoConfirmado.paso) return;
+
+    actualizarEstado((previo) =>
+      previo.stepId === pasoConfirmado.paso
+        ? previo
+        : cambiarPaso(previo, pasoConfirmado.paso),
+    );
+  }, [perfil, pasoConfirmado]);
 
   // El bloque de CURP pegado (comentario naranja) se confirma directamente:
   // son datos del gobierno y no hace falta que el agente los revise uno por uno.
@@ -734,10 +768,13 @@ export function VistaChat({ onIrASeccion }: Props = {}) {
 
     const plan = buscarPlan(planElegido, planes);
     if (planElegido.trim().toLowerCase() === 'prepago') {
-      // La variante de prepago la decide la rama ya confirmada.
-      siguiente = cambiarProducto(siguiente, 'prepago_porta');
+      // La variante de prepago la decide la rama y la entrega ya confirmadas.
+      siguiente = cambiarProducto(siguiente, productoPrepagoParaEstado(siguiente));
     } else if (plan?.tipo) {
-      siguiente = cambiarProducto(siguiente, plan.tipo);
+      siguiente = cambiarProducto(
+        siguiente,
+        productoDeOferta(plan.tipo, siguiente),
+      );
     }
 
     return conEtiquetaProducto(siguiente);
@@ -773,10 +810,10 @@ export function VistaChat({ onIrASeccion }: Props = {}) {
   }
 
   function confirmarDeteccion(deteccion: Deteccion, claveForzada?: ClaveCapturada) {
-    // "Recarga/recargas" detecta prepago; se puede cambiar a prepago eSIM después.
+    // "Recarga/recargas" detecta prepago; se puede cambiar a otra variante después.
     if (deteccion.tipo === 'prepago') {
       actualizarEstado((previo) => {
-        let siguiente = cambiarProducto(previo, 'prepago_porta');
+        let siguiente = cambiarProducto(previo, productoPrepagoParaEstado(previo));
         siguiente = siguiente.captured.planElegido
           ? conEtiquetaProducto(siguiente)
           : conPlanElegido(siguiente, 'Prepago');
@@ -838,7 +875,7 @@ export function VistaChat({ onIrASeccion }: Props = {}) {
       // Tener el NIP implica que la línea está activa.
       if (
         (deteccion.tipo === 'nip' || deteccion.tipo === 'codigo') &&
-        (previo.branch === 'portabilidad' || previo.producto === 'prepago_porta')
+        (previo.branch === 'portabilidad' || esPrepagoPorta(previo.producto))
       ) {
         captured.lineaActiva = true;
       }
@@ -878,6 +915,23 @@ export function VistaChat({ onIrASeccion }: Props = {}) {
       }
 
       const siguiente = conPlanElegido(previo, planElegido);
+      const sugerido = sugerirPaso(siguiente);
+      return sugerido ? { ...siguiente, stepId: sugerido } : siguiente;
+    });
+  }
+
+  function cambiarProductoManual(producto: Producto | null) {
+    actualizarEstado((previo) => {
+      // Elegir Porta Prepago o Nueva Prepago eSIM fija la rama; la entrega de
+      // Porta Prepago no se aclara acá: el flujo intenta eSIM primero.
+      let base = previo;
+      if (producto === 'prepago_porta') {
+        base = { ...previo, branch: 'portabilidad' };
+      } else if (producto === 'prepago_nueva_esim') {
+        base = cambiarRama(previo, 'linea_nueva');
+      }
+
+      const siguiente = conEtiquetaProducto(cambiarProducto(base, producto));
       const sugerido = sugerirPaso(siguiente);
       return sugerido ? { ...siguiente, stepId: sugerido } : siguiente;
     });
@@ -1297,6 +1351,7 @@ export function VistaChat({ onIrASeccion }: Props = {}) {
           onEditarNota={editarNota}
           onBorrarNota={borrarNota}
           onCambiarPlan={cambiarPlan}
+          onCambiarProducto={cambiarProductoManual}
           onCambiarProductoTexto={cambiarProductoTexto}
           onOlvidar={olvidarCliente}
         />
@@ -1453,6 +1508,7 @@ export function VistaChat({ onIrASeccion }: Props = {}) {
           onAplicarTransicion={manejarTransicion}
           onUsarSugerencia={usarSugerencia}
           onCopiar={(texto) => void copiarTexto(texto)}
+          onInsertarMensaje={insertarEnRespondio}
         />
       ) : (
         <p className="cargando">Cargando paso del flujo…</p>
@@ -1524,10 +1580,6 @@ export function VistaChat({ onIrASeccion }: Props = {}) {
               Limpiar instrucción
             </button>
           </div>
-          <p className="campo__ayuda">
-            Se usa solo para esta sugerencia; no se envía al cliente y se limpia al
-            cambiar de chat. No puede contradecir precios, reglas ni privacidad.
-          </p>
         </div>
 
         <div className="campo">

@@ -1,7 +1,13 @@
 import type { Identificacion } from './identificacion';
 
-/** Producto al que pertenece una oferta. */
+/**
+ * Producto del chat: pospago, Porta Prepago (eSIM o SIM física, según
+ * `modalidad`) o Nueva Prepago eSIM.
+ */
 export type Producto = 'pospago' | 'prepago_porta' | 'prepago_nueva_esim';
+
+/** Tipo de oferta comercial (la misma lista que el producto del chat). */
+export type TipoOferta = Producto;
 
 /** Plan u oferta comercial. El texto para el cliente se conserva literal (SPEC §8.1). */
 export type Plan = {
@@ -11,7 +17,7 @@ export type Plan = {
    * Tipo de oferta. Si falta (datos viejos), se asume `pospago`.
    * Las recargas viven acá porque se editan y cambian igual que los planes.
    */
-  tipo?: Producto;
+  tipo?: TipoOferta;
   /** Texto tal cual, ej. "$105 primer mes". */
   precioPrimerMes: string;
   /** Texto tal cual, ej. "$209/mes". */

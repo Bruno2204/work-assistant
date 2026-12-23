@@ -1,11 +1,16 @@
 import { useState, type FormEvent } from 'react';
 import type { ClientProfile, NotaCliente } from '@/lib/chat';
 import { datosLineaParaCopiar } from '@/lib/datosLinea';
-import { tituloPaso } from '@/lib/flujo';
+import {
+  NOMBRES_PRODUCTO,
+  PRODUCTOS,
+  esProducto,
+  tituloPaso,
+} from '@/lib/flujo';
 import type { FollowPendiente } from '@/lib/follows';
 import { nombreVisiblePlan } from '@/lib/planes';
 import { buscarPlan, etiquetaProducto } from '@/lib/producto';
-import type { DatosCapturados, Plan } from '@/lib/types';
+import type { DatosCapturados, Plan, Producto } from '@/lib/types';
 import { formatearFecha } from '../formato';
 
 const ETIQUETAS_CAPTURADO: Partial<Record<keyof DatosCapturados, string>> = {
@@ -33,6 +38,7 @@ type Props = {
   onEditarNota: (id: string, texto: string) => void;
   onBorrarNota: (id: string) => void;
   onCambiarPlan: (planElegido: string) => void;
+  onCambiarProducto: (producto: Producto | null) => void;
   onCambiarProductoTexto: (texto: string) => void;
   onOlvidar: () => void;
 };
@@ -48,6 +54,7 @@ export function FichaCliente({
   onEditarNota,
   onBorrarNota,
   onCambiarPlan,
+  onCambiarProducto,
   onCambiarProductoTexto,
   onOlvidar,
 }: Props) {
@@ -206,6 +213,34 @@ export function FichaCliente({
             </option>
           ))}
         </select>
+      </div>
+
+      <div className="campo">
+        <label htmlFor="producto-ficha-tipo">Producto</label>
+        <select
+          id="producto-ficha-tipo"
+          value={perfil.state.producto ?? ''}
+          onChange={(evento) =>
+            onCambiarProducto(
+              esProducto(evento.target.value) ? evento.target.value : null,
+            )
+          }
+        >
+          <option value="">Sin definir</option>
+          {PRODUCTOS.map((producto) => (
+            <option key={producto} value={producto}>
+              {NOMBRES_PRODUCTO[producto]}
+            </option>
+          ))}
+        </select>
+        {perfil.state.producto === 'prepago_porta' &&
+          perfil.state.modalidad !== null && (
+            <p className="campo__ayuda">
+              {perfil.state.modalidad === 'esim'
+                ? 'Entrega confirmada: eSIM. En forms: cargar como Portabilidad Prepago y en forma de envío elegir Esim.'
+                : 'Entrega confirmada: SIM física en CAC.'}
+            </p>
+          )}
       </div>
 
       <div className="campo">

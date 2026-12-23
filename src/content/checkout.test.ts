@@ -108,6 +108,7 @@ describe('rellenarCheckout', () => {
         'fecha de nacimiento',
         'sexo',
         'estado de nacimiento',
+        'aviso de privacidad',
       ]),
     );
 
@@ -136,8 +137,28 @@ describe('rellenarCheckout', () => {
       'MC',
     );
 
-    // La aceptación del aviso es del agente, no del botón.
-    expect(resultado.avisos.join(' ')).toContain('aviso de privacidad');
+    // Marca el aviso de privacidad, pero no el de marketing.
+    expect(
+      document.querySelector<HTMLInputElement>('#acceptPrivacy')?.checked,
+    ).toBe(true);
+    expect(
+      document.querySelector<HTMLInputElement>('#acceptAdsPosPago')?.checked,
+    ).toBe(false);
+    expect(resultado.avisos.join(' ')).not.toContain('privacidad');
+  });
+
+  it('no desmarca el aviso de privacidad si ya estaba marcado', async () => {
+    montarPagina();
+    const privacidad = document.querySelector<HTMLInputElement>('#acceptPrivacy')!;
+    privacidad.checked = true;
+
+    const resultado = await rellenarCheckout(document, DATOS, HOY);
+
+    expect(resultado.ok).toBe(true);
+    expect(privacidad.checked).toBe(true);
+    expect(
+      document.querySelector<HTMLInputElement>('#acceptAdsPosPago')?.checked,
+    ).toBe(false);
   });
 
   it('se niega a rellenar si el titular es menor de edad', async () => {

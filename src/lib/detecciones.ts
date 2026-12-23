@@ -121,6 +121,22 @@ export function modalidadConfirmadaDeTexto(
 }
 
 /**
+ * Mensaje canónico del agente que pide los datos de facturación
+ * (calle, número exterior/interior, CP y colonia). Cuando aparece en el hilo,
+ * el flujo ya está en Facturación y cierre.
+ */
+export function pasoConfirmadoDeTexto(texto: string): string | null {
+  const limpio = normalizarParaComparar(texto);
+  const pideDireccion =
+    /\bcalle:/.test(limpio) &&
+    /\bnumero exterior:/.test(limpio) &&
+    /\bcodigo postal:/.test(limpio) &&
+    /\bcolonia:/.test(limpio);
+
+  return pideDireccion ? 'c_facturacion' : null;
+}
+
+/**
  * NIP y vigencia en la misma línea, sin la palabra "vigente": "5531 12-12-2026",
  * "5531 10/12/26", "5531 - 12 Dic 2026".
  */

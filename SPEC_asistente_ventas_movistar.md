@@ -305,11 +305,11 @@ Plan PRO 11
 ### pro-20 — PLAN PRO 20
 Plan PRO 20 y disfruta de:
 
-✅ Meses 1 y 2: Gigas ILIMITADOS + YouTube Premium gratis.
+✅ Meses 1 y 2: Gigas ILIMITADOS + YouTube Premium gratis por 3 meses.
 ✅ Meses 3 al 6: 40 GB mensuales (Gigas Dobles).
 ✅ Mes 7 en adelante: 20 GB mensuales.
 
-Además incluye: WhatsApp, Instagram, Facebook, Spotify y llamadas ilimitadas + YouTube y TikTok ilimitados por 3 meses + Hotspot y Pasaporte Movistar.
+Además incluye: WhatsApp, Instagram, Facebook, Spotify, HBO Max, Disney+, ViX, Crunchyroll y llamadas ilimitadas + YouTube y TikTok ilimitados por 3 meses + Hotspot y Pasaporte Movistar.
 
 💰 Solo $155 al mes
 📅 Los primeros 2 meses, luego $309/mes
@@ -317,11 +317,11 @@ Además incluye: WhatsApp, Instagram, Facebook, Spotify y llamadas ilimitadas + 
 ### pro-30 — PLAN PRO 30
 🎶 PLAN *PRO 30*
 
-✅ Meses 1 al 3: Gigas ILIMITADOS + YouTube Premium gratis por 2 meses.
+✅ Meses 1 al 3: Gigas ILIMITADOS + YouTube Premium gratis por 3 meses.
 ✅ Meses 4 al 12: 60 GB mensuales (Gigas Dobles).
 ✅ Mes 13 en adelante: 30 GB mensuales.
 
-Además incluye: WhatsApp, Instagram, Facebook, Spotify, YouTube, TikTok y llamadas ilimitadas + Hotspot y Pasaporte Movistar.
+Además incluye: WhatsApp, Instagram, Facebook, Spotify, YouTube, TikTok, HBO Max, Disney+, ViX, Crunchyroll y llamadas ilimitadas + Hotspot y Pasaporte Movistar.
 
 💰 Solo $185 al mes
 📅 Los primeros 2 meses, luego $369/mes
@@ -332,7 +332,7 @@ Además incluye: WhatsApp, Instagram, Facebook, Spotify, YouTube, TikTok y llama
 ♾️ TODO ILIMITADO
 📱 Apps, llamadas, mensajes... ¡sin límites!
 ✈️ Para uso en México, Estados Unidos, Canadá y Puerto Rico.
-▶️ Licencia de YouTube Premium x 2 meses
+▶️ Licencia de YouTube Premium x 3 meses
 🪪 Pasaporte Movistar
 💻 Hotspot incluido
 💰 Solo $300 al mes
@@ -350,7 +350,7 @@ Resumen de precios para la tabla del panel (verificar contra el texto de arriba,
 | PRO 30 | $185/mes (2 meses) | $369/mes |
 | PRO ILIMITADO | $300/mes (2 meses) | $599/mes |
 
-> Nota: en PRO 30 el texto dice "YouTube Premium por 2 meses" dentro de un bloque de 3 meses de gigas ilimitados, y los precios promocionales duran 2 meses. Es tal cual lo pasé; no corregir ni "armonizar" sin preguntarme.
+> Nota (2026-12-19): YouTube Premium es por 3 meses en todos los planes que lo incluyen (PRO 20, PRO 30 y PRO ILIMITADO). Además, PRO 20 y PRO 30 suman HBO Max, Disney+, ViX y Crunchyroll a su lista de apps.
 
 ## 9. Prompt del LLM en tiempo de ejecución
 

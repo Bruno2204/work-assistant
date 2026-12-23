@@ -1,7 +1,7 @@
 import type { ChatState, Modalidad, Producto, Rama } from './chat';
-import { esProductoPrepago, pasoPorId } from './flujo';
+import { esPrepagoPorta, esProducto, esProductoPrepago, pasoPorId } from './flujo';
 import type { Tipificacion } from './tipificaciones';
-import type { DatosCapturados } from './types';
+import type { DatosCapturados, TipoOferta } from './types';
 
 /** Máquina de estados del flujo único de venta (docs/flujo-venta.md). */
 
@@ -36,10 +36,11 @@ export const PASOS_FASE1 = new Set([
   'p_nip',
 ]);
 
-/** Pasos que no aplican a cada producto. */
+/** Pasos que no aplican a cada producto (hoy todos comparten el mismo flujo). */
 const PASOS_OMITIDOS_POR_PRODUCTO: Record<Producto, Set<string>> = {
   pospago: new Set(),
-  prepago_porta: new Set(['s_valida_equipo']),
+  // Porta Prepago también intenta eSIM primero; si no acepta, sigue a CAC.
+  prepago_porta: new Set(),
   prepago_nueva_esim: new Set(),
 };
 
@@ -98,14 +99,7 @@ export const TRANSICIONES: Record<string, Transicion[]> = {
       id: 'datos-completos',
       etiqueta: 'Datos completos: validar equipo',
       destino: 's_valida_equipo',
-      aplicaA: ['pospago', 'prepago_nueva_esim'],
-    },
-    {
-      id: 'datos-completos-cac',
-      etiqueta: 'Datos + CP completos: buscar CACs',
-      destino: 'n_cac_entrega',
-      modalidad: 'cac',
-      aplicaA: ['prepago_porta'],
+      aplicaA: ['pospago', 'prepago_porta', 'prepago_nueva_esim'],
     },
   ],
   s_valida_equipo: [
@@ -159,8 +153,7 @@ export function transicionesDe(
 export function solicitudPortabilidadPendiente(
   estado: ChatState,
 ): 'p_dn' | 'p_linea_activa' | 'p_nip' | null {
-  const esPorta =
-    estado.branch === 'portabilidad' || estado.producto === 'prepago_porta';
+  const esPorta = estado.branch === 'portabilidad' || esPrepagoPorta(estado.producto);
 
   if (!esPorta) return null;
   if (estado.stepId === 'p_linea_no_activa') return null;
@@ -201,11 +194,6 @@ export function pasoPorDatosCapturados(estado: ChatState): string | null {
   if (!hayDatosPersonalesCapturados(estado)) return null;
 
   const { captured } = estado;
-
-  if (estado.producto === 'prepago_porta') {
-    // Prepago cierra en CAC: con la CURP ya se puede buscar el listado.
-    return captured.curp ? 'n_cac_entrega' : 's_datos_personales';
-  }
 
   if (captured.curp) {
     return estado.modalidad === 'cac' ? 'n_cac_entrega' : 's_valida_equipo';
@@ -277,28 +265,46 @@ export function cambiarPaso(estado: ChatState, pasoId: string): ChatState {
 }
 
 /**
- * La variante de prepago sigue a la rama ya confirmada: portabilidad → prepago
- * en CAC; línea nueva → prepago eSIM. Si la rama todavía no se confirmó, se
- * respeta la variante pedida (y la rama se deduce de ella).
+ * La variante de prepago sigue a la rama ya confirmada:
+ * - línea nueva → Nueva Prepago eSIM;
+ * - portabilidad → Porta Prepago (la entrega se confirma en el flujo: primero
+ *   eSIM y, si el cliente no acepta o el equipo no es compatible, CAC).
  */
 export function productoParaRama(
   producto: Producto | null,
   rama: Rama | null,
 ): Producto | null {
-  if (producto !== 'prepago_porta' && producto !== 'prepago_nueva_esim') {
-    return producto;
-  }
+  if (!esProductoPrepago(producto) || !producto) return producto;
 
   if (rama === 'linea_nueva') return 'prepago_nueva_esim';
   if (rama === 'portabilidad') return 'prepago_porta';
   return producto;
 }
 
-/** Modalidad que implica cada variante de prepago (undefined = no tocar). */
+/** Modalidad que implica el producto (undefined = no tocar la ya confirmada). */
 function modalidadDePrepago(producto: Producto | null): Modalidad | undefined {
-  if (producto === 'prepago_porta') return 'cac';
   if (producto === 'prepago_nueva_esim') return 'esim';
   return undefined;
+}
+
+/**
+ * Producto de prepago que corresponde confirmar según la rama. La entrega no
+ * se aclara acá: Porta Prepago arranca sin modalidad y el flujo intenta eSIM
+ * primero.
+ */
+export function productoPrepagoParaEstado(estado: ChatState): Producto {
+  if (estado.branch === 'linea_nueva') return 'prepago_nueva_esim';
+  return 'prepago_porta';
+}
+
+/** Producto del chat que corresponde a una oferta comercial elegida. */
+export function productoDeOferta(
+  oferta: TipoOferta,
+  estado: ChatState,
+): Producto {
+  if (oferta === 'pospago') return 'pospago';
+  if (oferta === 'prepago_nueva_esim') return 'prepago_nueva_esim';
+  return productoPrepagoParaEstado(estado);
 }
 
 /** Si se elige línea nueva desde fase 1, se salta a datos personales. */
@@ -344,7 +350,7 @@ export function cambiarProducto(
 
   const branch =
     estado.branch ??
-    (ajustado === 'prepago_porta'
+    (esPrepagoPorta(ajustado)
       ? 'portabilidad'
       : ajustado === 'prepago_nueva_esim'
         ? 'linea_nueva'
@@ -360,14 +366,50 @@ export function cambiarProducto(
 }
 
 /**
+ * Migra productos guardados: los intermedios `prepago_porta_esim` y
+ * `prepago_porta_cac` vuelven al producto único `prepago_porta`; la entrega
+ * viaja en `modalidad`.
+ */
+export function normalizarProducto(
+  producto: unknown,
+  _modalidad?: Modalidad | null,
+): Producto | null {
+  if (producto === 'prepago_porta_esim' || producto === 'prepago_porta_cac') {
+    return 'prepago_porta';
+  }
+  return esProducto(producto) ? producto : null;
+}
+
+/** Infiere la modalidad de productos guardados que la tenían en el nombre. */
+export function normalizarModalidad(
+  producto: unknown,
+  modalidad: Modalidad | null,
+): Modalidad | null {
+  if (modalidad) return modalidad;
+  if (producto === 'prepago_porta_esim' || producto === 'prepago_nueva_esim') {
+    return 'esim';
+  }
+  if (producto === 'prepago_porta_cac') return 'cac';
+  return null;
+}
+
+/**
  * Corrige estados guardados antes de que la variante de prepago siguiera a la
- * rama. No toca nada si el producto no es prepago.
+ * rama. También migra los productos intermedios de Porta Prepago.
+ * No toca nada si el producto no es prepago.
  */
 export function normalizarEstado(estado: ChatState): ChatState {
+  const modalidad = normalizarModalidad(estado.producto, estado.modalidad);
+  const producto = normalizarProducto(estado.producto, modalidad);
+  const migrado: ChatState =
+    producto === estado.producto && modalidad === estado.modalidad
+      ? estado
+      : { ...estado, producto, modalidad };
+
   const normalizado =
-    estado.producto && estado.branch
-      ? cambiarProducto(estado, estado.producto)
-      : estado;
+    migrado.producto && migrado.branch
+      ? cambiarProducto(migrado, migrado.producto)
+      : migrado;
 
   // Un DN capturado es una portabilidad: corrige fichas que quedaron en línea
   // nueva con el número a portar ya capturado.
@@ -390,8 +432,7 @@ export function sugerirPaso(
   estado: ChatState,
   opciones: { hayNip?: boolean } = {},
 ): string | null {
-  const esPorta =
-    estado.branch === 'portabilidad' || estado.producto === 'prepago_porta';
+  const esPorta = estado.branch === 'portabilidad' || esPrepagoPorta(estado.producto);
   const esLineaNueva =
     estado.branch === 'linea_nueva' || estado.producto === 'prepago_nueva_esim';
   const enFase1 = PASOS_FASE1.has(estado.stepId);
@@ -415,6 +456,12 @@ export function sugerirPaso(
     if (porDatos) return porDatos;
   }
 
+  // Si el cliente ya eligió SIM física / CAC, sigue directo al CAC aunque el
+  // paso actual haya quedado en validación de equipo.
+  if (estado.stepId === 's_valida_equipo' && estado.modalidad === 'cac') {
+    return 'n_cac_entrega';
+  }
+
   if (esPasoOmitido(estado.stepId, estado.branch, estado.producto)) {
     return pasoDeEntrada(estado.producto, estado.branch);
   }
@@ -423,11 +470,6 @@ export function sugerirPaso(
   // a facturación (equivale a la transición "Equipo compatible con eSIM").
   if (estado.stepId === 's_valida_equipo' && estado.modalidad === 'esim') {
     return 'c_facturacion';
-  }
-
-  // Equipo no compatible con eSIM: sigue la entrega en CAC.
-  if (estado.stepId === 's_valida_equipo' && estado.modalidad === 'cac') {
-    return 'n_cac_entrega';
   }
 
   // El NIP es el último dato de la fase 1: si ya llegó, se salta a datos.
@@ -453,14 +495,12 @@ export function sugerirPaso(
     if (esPorta) return 'p_dn';
   }
 
-  // Datos personales: en prepago con portabilidad se pide el CP en el mismo
-  // paso y después se comparten los CACs; en el resto sigue la validación eSIM.
+  // Datos personales: con la CURP se valida el equipo (eSIM) salvo que la
+  // entrega ya esté marcada como SIM física en CAC.
   if (estado.stepId === 's_datos_personales') {
-    if (estado.producto === 'prepago_porta') {
-      return estado.captured.curp ? 'n_cac_entrega' : null;
+    if (estado.captured.curp) {
+      return estado.modalidad === 'cac' ? 'n_cac_entrega' : 's_valida_equipo';
     }
-
-    if (estado.captured.curp) return 's_valida_equipo';
   }
 
   if (estado.stepId === 'p_nip' && opciones.hayNip) {

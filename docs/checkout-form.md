@@ -21,10 +21,13 @@ Al hacer clic:
 1. Genera **datos de prueba aleatorios** (`datosCheckoutDePrueba()` en
    `src/lib/checkout.ts`): nombre, apellidos, correo, teléfono, fecha de
    nacimiento de un adulto, sexo y estado.
-2. `src/content/checkout.ts` completa los campos visibles y **no** presiona
-   Continuar ni marca el aviso de privacidad.
-3. Muestra un cartel con el nombre usado, los campos completados y lo que queda
-   por revisar.
+2. `src/content/checkout.ts` completa los campos visibles, marca el **aviso de
+   privacidad** (`#acceptPrivacy`), no toca el de marketing (`#acceptAdsPosPago`)
+   y **no** presiona Continuar.
+
+No muestra carteles, avisos ni confirmaciones: un clic rellena y listo. Si no
+se puede rellenar, el texto del botón dice **"No se pudo rellenar"** por un
+momento y vuelve a **"Rellenar datos"**.
 
 No consulta la ficha del cliente ni pide datos al panel: es un relleno de
 prueba para avanzar el checkout rápido. En el formulario **no se ingresa
@@ -44,8 +47,8 @@ ninguna CURP**; la página la genera sola.
 | Estado de nacimiento  | Uno de los códigos del `<select>` (sin `NE`), al azar.              |
 
 **Edad:** la fecha siempre da 18 años o más. Si por algún motivo diera menos,
-el botón **no rellena nada** y avisa. El calendario de la propia página también
-limita la fecha a `hoy − 18 años` (`limitDate` en `CheckoutSim.js`).
+el botón **no rellena nada**. El calendario de la propia página también limita
+la fecha a `hoy − 18 años` (`limitDate` en `CheckoutSim.js`).
 
 **CURP:** no se escribe ni se compara. La página la genera sola a partir de
 nombre, fecha, sexo y estado (queda en el input oculto `#valid-curp`).
@@ -89,11 +92,12 @@ Todos en `SELECTORES_CHECKOUT` (`src/content/selectores.ts`).
   o estado cuando ya hay fecha y escribe `#valid-curp`. La extensión no escribe
   ni compara CURP: solo llena los campos visibles.
 - **`#tipo_sim` distinto de `SIM Fisica` deshabilita los campos personales.**
-  Es el caso del checkout eSIM. El content script lo detecta y avisa en vez de
-  escribir campos que el agente no podría editar.
-- **El aviso de privacidad no se marca automáticamente.** Es una aceptación
-  legal: la decide el agente.
-- **No se presiona Continuar.** El botón solo completa datos.
+  Es el caso del checkout eSIM. El content script lo detecta y no escribe; el
+  botón muestra **"No se pudo rellenar"** por un momento.
+- **El aviso de privacidad sí se marca; el de marketing no.** El botón activa
+  `#acceptPrivacy` (con `click()`, para que la página reciba `input`/`change`)
+  si todavía no está marcado, y nunca toca `#acceptAdsPosPago`. **No se presiona
+  Continuar.**
 
 ## HTML de referencia (fragmentos)
 
@@ -252,8 +256,9 @@ días responden al clic sin importar que el contenedor esté oculto.
 3. Verificar que el botón **Rellenar datos** aparece abajo a la derecha **solo**
    en esa página.
 4. Hacer clic y revisar que se completaron nombre, apellidos, correo, teléfono,
-   fecha, sexo y estado; que la fecha se eligió en el calendario y que el cartel
-   avisa que son datos de prueba.
+   fecha, sexo y estado; que la fecha se eligió en el calendario; y que se marcó
+   **Acepto el aviso de privacidad** (`#acceptPrivacy`) sin marcar el de
+   marketing (`#acceptAdsPosPago`). No debe aparecer ningún cartel.
 5. Revisar que la página generó el RFC después de unos segundos (`#rfc`) y que
    no muestra errores de validación.
 6. Probar en otra página de la tienda (ej. `/telefonos.html`): no debe haber

@@ -1,5 +1,5 @@
 import { browser } from 'wxt/browser';
-import { agregarPlanesFaltantes, esPlan } from '@/lib/planes';
+import { actualizarTextoPro13, agregarPlanesFaltantes, esPlan } from '@/lib/planes';
 import { crearPlanesIniciales } from '@/lib/planesSeed';
 import { crearReglasIniciales, esRegla, type ReglaFlujo } from '@/lib/reglas';
 import type { Plan } from '@/lib/types';
@@ -35,7 +35,13 @@ export async function cargarPlanes(): Promise<Plan[]> {
   }
 
   // Agrega las ofertas nuevas del seed sin pisar las que el agente ya editó.
-  const combinados = agregarPlanesFaltantes(validos, crearPlanesIniciales());
+  const semillas = crearPlanesIniciales();
+  const conFaltantes = agregarPlanesFaltantes(validos, semillas);
+  const semillaPro13 = semillas.find((plan) => plan.id === 'pro-13');
+  const combinados = semillaPro13
+    ? actualizarTextoPro13(conFaltantes, semillaPro13)
+    : conFaltantes;
+
   if (combinados !== validos) {
     await guardarPlanes(combinados);
   }
